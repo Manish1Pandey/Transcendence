@@ -1,0 +1,17 @@
+name = "typescript"
+grammar = "typescript"
+extensions = ["ts"]
+calls = ["call_expression"]
+imports = ["import_statement"]
+[[defs]]
+kind = "function_declaration"
+as = "function"
+[[defs]]
+kind = "method_definition"
+as = "method"
+[[defs]]
+kind = "class_declaration"
+as = "class"
+[[defs]]
+kind = "interface_declaration"
+as = "interface"

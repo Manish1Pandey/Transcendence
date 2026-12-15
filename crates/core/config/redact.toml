@@ -1,0 +1,27 @@
+# Applied to every stored input/output before it touches disk.
+max_chars = 4000
+card_luhn = true   # redact 13-19 digit numbers that pass the Luhn check
+[[pattern]]
+name = "private-key"
+regex = "-----BEGIN [A-Z ]*PRIVATE KEY-----[\\s\\S]*?-----END [A-Z ]*PRIVATE KEY-----"
+[[pattern]]
+name = "private-key-body"
+regex = "-----BEGIN [A-Z ]*PRIVATE KEY-----(?:\\\\+[nr]|[A-Za-z0-9+/=\r\n]){40,}"
+[[pattern]]
+name = "jwt"
+regex = "eyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}"
+[[pattern]]
+name = "bearer"
+regex = "(?i)bearer\\s+[A-Za-z0-9._~+/=-]{16,}"
+[[pattern]]
+name = "api-key"
+regex = "\\b(sk|pk|rk)[-_][A-Za-z0-9_-]{16,}\\b"
+[[pattern]]
+name = "github-token"
+regex = "\\bgh[pousr]_[A-Za-z0-9]{20,}\\b"
+[[pattern]]
+name = "aws-key"
+regex = "\\bAKIA[0-9A-Z]{16}\\b"
+[[pattern]]
+name = "assignment-secret"
+regex = "(?i)(password|passwd|secret|token|api[_-]?key|authorization)\\s*[:=]\\s*[\"']?[^\\s\"',;]{8,}"

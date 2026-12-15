@@ -1,0 +1,8 @@
+name = "bash"
+grammar = "bash"
+extensions = ["sh", "bash"]
+calls = ["command"]
+imports = []
+[[defs]]
+kind = "function_definition"
+as = "function"

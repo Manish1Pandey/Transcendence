@@ -1,0 +1,27 @@
+{
+ "session_id": "bde04a9e-cf3b-45ae-9dc1-e97c1dcc9214",
+ "transcript_path": "/Users/dev/.claude/projects/-work-proj2/bde04a9e-cf3b-45ae-9dc1-e97c1dcc9214.jsonl",
+ "cwd": "/work/proj2",
+ "prompt_id": "73fb5585-2ac4-46d7-92a0-b93a4d9e6cab",
+ "permission_mode": "default",
+ "agent_id": "aa05fbcd5a61fcc8f",
+ "agent_type": "general-purpose",
+ "effort": {
+  "level": "medium"
+ },
+ "hook_event_name": "PostToolUse",
+ "tool_name": "Bash",
+ "tool_input": {
+  "command": "echo sub-ok",
+  "description": "Print sub-ok via echo"
+ },
+ "tool_response": {
+  "stdout": "sub-ok",
+  "stderr": "",
+  "interrupted": false,
+  "isImage": false,
+  "noOutputExpected": false
+ },
+ "tool_use_id": "toolu_01Xftb1FjamwVgXnndei3QTc",
+ "duration_ms": 1403
+}

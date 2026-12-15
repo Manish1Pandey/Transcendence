@@ -1,0 +1,9 @@
+# Waste detection. Replace per project with <root>/.transcendence/waste.toml.
+# A tool counts as a search when its name is listed here. Read and write tools come from radar.toml.
+search_tools = ["Grep", "Glob"]
+# Reads of one file by one agent with no write to it in between, at or above this count.
+repeat_reads = 3
+# The same call (tool + exact input) failing this many times for one agent.
+repeat_failures = 3
+# This many search calls in a row from one agent, with no read, write or other tool between them.
+search_loop = 5

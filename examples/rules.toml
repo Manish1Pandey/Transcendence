@@ -1,0 +1,20 @@
+# Copy to <project>/.transcendence/rules.toml; `transcendence check` enforces it.
+[[rule]]
+id = "ui-not-data"
+kind = "forbidden_import"
+path = "src/ui/**"
+import = "src/data"
+message = "the UI must go through the service layer"
+
+[[rule]]
+id = "functions-snake-case"
+kind = "naming"
+symbol_kind = "function"
+pattern = "^[a-z_][a-z0-9_]*$"
+severity = "warn"
+
+[[rule]]
+id = "small-files"
+kind = "max_lines"
+max = 800
+severity = "warn"

@@ -1,0 +1,23 @@
+name = "php"
+grammar = "php"
+extensions = ["php"]
+calls = ["function_call_expression", "member_call_expression", "scoped_call_expression", "nullsafe_member_call_expression"]
+imports = ["namespace_use_declaration", "require_expression", "require_once_expression", "include_expression", "include_once_expression"]
+[[defs]]
+kind = "function_definition"
+as = "function"
+[[defs]]
+kind = "method_declaration"
+as = "method"
+[[defs]]
+kind = "class_declaration"
+as = "class"
+[[defs]]
+kind = "trait_declaration"
+as = "class"
+[[defs]]
+kind = "enum_declaration"
+as = "class"
+[[defs]]
+kind = "interface_declaration"
+as = "interface"

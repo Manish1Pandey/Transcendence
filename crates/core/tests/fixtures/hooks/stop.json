@@ -1,0 +1,15 @@
+{
+ "session_id": "4ec87795-292a-4c66-b2ea-356011e6c93e",
+ "transcript_path": "/Users/dev/.claude/projects/-work-proj/4ec87795-292a-4c66-b2ea-356011e6c93e.jsonl",
+ "cwd": "/work/proj",
+ "prompt_id": "f9dd300b-7e1e-4e0d-ae7c-c6ca12d531dc",
+ "permission_mode": "default",
+ "effort": {
+  "level": "medium"
+ },
+ "hook_event_name": "Stop",
+ "stop_hook_active": false,
+ "last_assistant_message": "The shell command printed `livehook-ok`. I started the general-purpose subagent, but it runs in the background and its `done` reply hasn't come back yet.\n\nfinished",
+ "background_tasks": [],
+ "session_crons": []
+}

@@ -1,0 +1,17 @@
+name = "c"
+grammar = "c"
+extensions = ["c", "h"]
+calls = ["call_expression"]
+imports = ["preproc_include"]
+[[defs]]
+kind = "function_definition"
+as = "function"
+follow = "declarator"
+[[defs]]
+kind = "struct_specifier"
+requires = "body"
+as = "class"
+[[defs]]
+kind = "enum_specifier"
+requires = "body"
+as = "class"

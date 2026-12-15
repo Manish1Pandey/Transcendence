@@ -1,0 +1,17 @@
+name = "swift"
+grammar = "swift"
+extensions = ["swift"]
+calls = ["call_expression"]
+imports = ["import_declaration"]
+[[defs]]
+kind = "function_declaration"
+as = "function"
+[[defs]]
+kind = "protocol_function_declaration"
+as = "method"
+[[defs]]
+kind = "class_declaration"
+as = "class"
+[[defs]]
+kind = "protocol_declaration"
+as = "interface"

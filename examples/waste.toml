@@ -1,0 +1,5 @@
+# Copy to <project>/.transcendence/waste.toml. Every threshold must be at least 2.
+search_tools = ["Grep", "Glob"]
+repeat_reads = 3
+repeat_failures = 3
+search_loop = 5

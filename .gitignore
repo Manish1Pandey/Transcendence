@@ -1,0 +1,11 @@
+# build output and tool caches
+target/
+build/
+.dart_tool/
+Pods/
+node_modules/
+# local state the program writes (indexes, history, saved docs)
+.transcendence/
+.coderadar/
+.DS_Store
+*.iml

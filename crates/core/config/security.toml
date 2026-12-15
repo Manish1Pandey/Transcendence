@@ -1,0 +1,33 @@
+# Sensitive-data patterns. Replace per project with <root>/.transcendence/security.toml (same format).
+# `path` regexes are matched against what a tool was given (a file path or a shell command): a match means
+# the call mentioned something sensitive, not that it read it.
+[[path]]
+name = "env-file"
+regex = "(^|[\\s/\"'=])\\.env(\\.[A-Za-z0-9_-]+)?($|[\\s\"'])"
+[[path]]
+name = "private-key-file"
+regex = "(id_rsa|id_ed25519|\\.pem\\b|\\.p12\\b|\\.pfx\\b|\\.jks\\b|\\.keystore\\b)"
+[[path]]
+name = "cloud-credentials"
+regex = "(\\.aws/credentials|\\.ssh/|\\.netrc|\\.npmrc|\\.docker/config\\.json|gcloud/.*credentials)"
+[[path]]
+name = "secrets-file"
+regex = "(?i)(secrets?|credentials?)\\.(json|ya?ml|toml|txt|properties)\\b"
+
+# Sensitive-data tags for code: a symbol or file is tagged when one of its name words is listed.
+# This is name-based, so it is shown as inferred, never as proof of data flow.
+[[tag]]
+name = "card"
+words = ["card", "pan", "cvv", "cvc", "expiry"]
+[[tag]]
+name = "credential"
+words = ["password", "passwd", "secret", "credential", "credentials", "apikey", "keystore"]
+[[tag]]
+name = "token"
+words = ["token", "jwt", "bearer", "session", "otp"]
+[[tag]]
+name = "identity"
+words = ["aadhaar", "aadhar", "ssn", "passport", "kyc"]
+[[tag]]
+name = "account"
+words = ["iban", "ifsc", "upi", "vpa"]

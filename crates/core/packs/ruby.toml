@@ -1,0 +1,17 @@
+name = "ruby"
+grammar = "ruby"
+extensions = ["rb"]
+calls = ["call"]
+imports = []
+[[defs]]
+kind = "method"
+as = "method"
+[[defs]]
+kind = "singleton_method"
+as = "method"
+[[defs]]
+kind = "class"
+as = "class"
+[[defs]]
+kind = "module"
+as = "module"

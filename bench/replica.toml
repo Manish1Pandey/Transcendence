@@ -1,0 +1,61 @@
+# Benchmark tasks for the replica repo. `expect` = path substrings a correct answer must touch.
+# Authored from the folder layout, not from Transcendence's own ranking. Review and extend them.
+[[task]]
+name = "secure token storage"
+query = "where is the access token stored securely"
+expect = ["core/security/secure_token_store.dart", "core/storage/flutter_secure_store.dart", "core/storage/secure_store.dart"]
+
+[[task]]
+name = "certificate pinning"
+query = "certificate pinning for api calls"
+expect = ["core/network/spki_pinning.dart"]
+
+[[task]]
+name = "deep links"
+query = "handle deep links opened from push or campaign"
+expect = ["core/deeplink/"]
+
+[[task]]
+name = "route guards"
+query = "route guards for authenticated navigation"
+expect = ["core/router/route_guards.dart"]
+
+[[task]]
+name = "biometrics"
+query = "biometric authentication on the device"
+expect = ["core/security/device_biometric_service.dart"]
+
+[[task]]
+name = "mpin service"
+query = "mpin verification service"
+expect = ["core/security/api_mpin_service.dart"]
+
+[[task]]
+name = "connectivity"
+query = "monitor internet connectivity changes"
+expect = ["core/network/connectivity_service_impl.dart"]
+
+[[task]]
+name = "logout cleanup"
+query = "clean up stored data on logout"
+expect = ["core/storage/storage_logout_cleaner.dart"]
+
+[[task]]
+name = "legacy token migration"
+query = "migrate legacy tokens to the new store"
+expect = ["core/storage/legacy_token_migration.dart"]
+
+[[task]]
+name = "home asset cache"
+query = "image caching for home screen assets"
+expect = ["core/storage/home_assets_cache.dart", "core/storage/image_bytes_cache.dart"]
+
+[[task]]
+name = "payment status"
+query = "map payment status codes"
+expect = ["core/payments/payment_status_mapping.dart"]
+
+[[task]]
+name = "cache health"
+query = "cache health monitoring"
+expect = ["core/storage/cache_health_monitor.dart"]

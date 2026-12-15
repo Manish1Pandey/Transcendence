@@ -1,0 +1,29 @@
+name = "csharp"
+grammar = "csharp"
+extensions = ["cs"]
+calls = ["invocation_expression"]
+imports = ["using_directive"]
+[[defs]]
+kind = "method_declaration"
+as = "method"
+[[defs]]
+kind = "constructor_declaration"
+as = "method"
+[[defs]]
+kind = "local_function_statement"
+as = "function"
+[[defs]]
+kind = "class_declaration"
+as = "class"
+[[defs]]
+kind = "struct_declaration"
+as = "class"
+[[defs]]
+kind = "record_declaration"
+as = "class"
+[[defs]]
+kind = "enum_declaration"
+as = "class"
+[[defs]]
+kind = "interface_declaration"
+as = "interface"

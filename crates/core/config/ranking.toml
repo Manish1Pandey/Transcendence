@@ -1,0 +1,7 @@
+# Paths matching any substring (case-insensitive, matched against "/" + relative path) are down-ranked in `context`.
+deprioritize = ["/test/", "/tests/", "/__tests__/", "_test.", ".test.", ".spec.", "/mock", "/fixtures/", ".g.dart", ".freezed.dart", "/generated/", "/build/", "/node_modules/", "/.dart_tool/"]
+penalty = 0.25
+# Each symbol's score is multiplied by 1 + centrality * ln(1 + callers).
+centrality = 0.15
+# Query words ignored by `context` (filler).
+stopwords = ["the", "for", "and", "where", "how", "what", "which", "who", "when", "with", "from", "into", "that", "this", "are", "was", "does", "show", "find", "all", "any", "our", "your", "get", "use", "used", "using", "code", "function", "class", "method", "file", "new", "old", "can", "should", "want", "need", "make"]

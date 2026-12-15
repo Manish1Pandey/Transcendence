@@ -1,0 +1,20 @@
+name = "scala"
+grammar = "scala"
+extensions = ["scala", "sc"]
+calls = ["call_expression"]
+imports = ["import_declaration"]
+[[defs]]
+kind = "function_definition"
+as = "function"
+[[defs]]
+kind = "class_definition"
+as = "class"
+[[defs]]
+kind = "object_definition"
+as = "class"
+[[defs]]
+kind = "trait_definition"
+as = "interface"
+[[defs]]
+kind = "enum_definition"
+as = "class"

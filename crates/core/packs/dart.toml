@@ -1,0 +1,20 @@
+name = "dart"
+grammar = "dart"
+extensions = ["dart"]
+calls = ["call_expression"]
+imports = ["import_or_export"]
+[[defs]]
+kind = "function_declaration"
+as = "function"
+[[defs]]
+kind = "method_declaration"
+as = "method"
+[[defs]]
+kind = "class_declaration"
+as = "class"
+[[defs]]
+kind = "mixin_declaration"
+as = "class"
+[[defs]]
+kind = "enum_declaration"
+as = "class"

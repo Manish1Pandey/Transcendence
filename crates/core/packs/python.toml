@@ -1,0 +1,11 @@
+name = "python"
+grammar = "python"
+extensions = ["py"]
+calls = ["call"]
+imports = ["import_statement", "import_from_statement"]
+[[defs]]
+kind = "function_definition"
+as = "function"
+[[defs]]
+kind = "class_definition"
+as = "class"

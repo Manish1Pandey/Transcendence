@@ -1,0 +1,9 @@
+name = "language-mix"
+version = "1.0.0"
+api = 1
+description = "A table of how many files and lines each language has"
+
+[[panel]]
+id = "mix"
+title = "Language mix"
+run = ["sh", "panel.sh"]

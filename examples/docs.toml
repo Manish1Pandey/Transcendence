@@ -1,0 +1,9 @@
+# Copy to <project>/.transcendence/docs.toml. What the code cannot say, stated by you; it is marked "stated" in the documents.
+title = "Payments service"
+purpose = "Moves money between wallets."
+
+[[requirement]]
+id = "REQ-1"
+text = "A transfer above the daily limit is refused."
+priority = "must"
+paths = ["src/transfer/**"]

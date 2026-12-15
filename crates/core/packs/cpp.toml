@@ -1,0 +1,24 @@
+name = "cpp"
+grammar = "cpp"
+extensions = ["cc", "cpp", "cxx", "hpp", "hh", "hxx"]
+calls = ["call_expression"]
+imports = ["preproc_include", "using_declaration"]
+[[defs]]
+kind = "function_definition"
+as = "function"
+follow = "declarator"
+[[defs]]
+kind = "class_specifier"
+requires = "body"
+as = "class"
+[[defs]]
+kind = "struct_specifier"
+requires = "body"
+as = "class"
+[[defs]]
+kind = "enum_specifier"
+requires = "body"
+as = "class"
+[[defs]]
+kind = "namespace_definition"
+as = "module"

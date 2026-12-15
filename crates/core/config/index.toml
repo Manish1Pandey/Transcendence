@@ -1,0 +1,4 @@
+# Directory names never indexed (in addition to .gitignore and .transcendenceignore in the project).
+ignore_dirs = ["build", ".dart_tool", "node_modules", "Pods", ".gradle", "target", "dist", "out", ".next", "__pycache__", ".venv", "venv", ".idea", ".transcendence", "DerivedData", "coverage"]
+# Node kinds skipped when searching a definition's name (annotations, decorators, modifiers).
+skip_name_kinds = ["annotation", "metadata", "decorator", "modifier", "attribute"]

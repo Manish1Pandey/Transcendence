@@ -1,0 +1,17 @@
+name = "rust"
+grammar = "rust"
+extensions = ["rs"]
+calls = ["call_expression"]
+imports = ["use_declaration"]
+[[defs]]
+kind = "function_item"
+as = "function"
+[[defs]]
+kind = "struct_item"
+as = "class"
+[[defs]]
+kind = "enum_item"
+as = "class"
+[[defs]]
+kind = "trait_item"
+as = "interface"

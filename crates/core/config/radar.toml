@@ -1,0 +1,4 @@
+# Which tools count as touching a file. Replace per project with <root>/.transcendence/radar.toml.
+# A tool is matched by name; the file is the absolute path in its input (file_path, path or notebook_path).
+write_tools = ["Edit", "Write", "MultiEdit", "NotebookEdit"]
+read_tools = ["Read"]

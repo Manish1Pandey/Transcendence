@@ -1,0 +1,20 @@
+{
+ "session_id": "2e186de8-f2c5-46c0-ad20-8f853700ffb5",
+ "transcript_path": "/Users/dev/.claude/projects/-work-proj3/2e186de8-f2c5-46c0-ad20-8f853700ffb5.jsonl",
+ "cwd": "/work/proj3",
+ "prompt_id": "98a7ce02-7fe9-461b-82d7-2ff84fdbca52",
+ "permission_mode": "default",
+ "effort": {
+  "level": "medium"
+ },
+ "hook_event_name": "PostToolUseFailure",
+ "tool_name": "Bash",
+ "tool_input": {
+  "command": "cat ./no_such_file_here.txt",
+  "description": "Print the nonexistent file contents"
+ },
+ "tool_use_id": "toolu_01Ph6DJqNWuEpVycrJnv1c8v",
+ "error": "Exit code 1\ncat: ./no_such_file_here.txt: No such file or directory",
+ "is_interrupt": false,
+ "duration_ms": 1510
+}

@@ -1,0 +1,13 @@
+# Budget guardrails. None are set by default: add them here, in <root>/.transcendence/budget.toml, or in
+# ~/.transcendence/budget.toml (the first of those files that exists is used; they are not merged).
+#
+# [[budget]]
+# name    = "daily tokens"
+# scope   = "day"        # day: everything recorded today | task: the current request of the current session
+# measure = "tokens"     # tokens: fresh input + output tokens | tool_calls
+# limit   = 2000000
+# warn_at = 0.8          # fraction of the limit at which the agent is warned (default 0.8)
+# action  = "block"      # block: stop further tool calls once the limit is reached | warn: never block
+#
+# Token counts come from the agent's transcript, so they are as fresh as the last `transcendence import`.
+# Tool-call counts are live.

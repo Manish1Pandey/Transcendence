@@ -1,0 +1,8 @@
+{
+ "session_id": "4ec87795-292a-4c66-b2ea-356011e6c93e",
+ "transcript_path": "/Users/dev/.claude/projects/-work-proj/4ec87795-292a-4c66-b2ea-356011e6c93e.jsonl",
+ "cwd": "/work/proj",
+ "prompt_id": "ca5df145-5ef6-4428-90c1-9492df743996",
+ "hook_event_name": "SessionEnd",
+ "reason": "other"
+}

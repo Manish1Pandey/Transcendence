@@ -1,0 +1,9 @@
+{
+ "session_id": "4ec87795-292a-4c66-b2ea-356011e6c93e",
+ "transcript_path": "/Users/dev/.claude/projects/-work-proj/4ec87795-292a-4c66-b2ea-356011e6c93e.jsonl",
+ "cwd": "/work/proj",
+ "prompt_id": "ca5df145-5ef6-4428-90c1-9492df743996",
+ "permission_mode": "default",
+ "hook_event_name": "UserPromptSubmit",
+ "prompt": "<task-notification>\n<task-id>afddffa8180271b1d</task-id>\n<tool-use-id>toolu_01V62iBHQveHJ2sgYFCHNj3Y</tool-use-id>\n<output-file>/tmp/work/-work-proj/4ec87795-292a-4c66-b2ea-356011e6c93e/tasks/afddffa8180271b1d.output</output-file>\n<status>completed</status>\n<summary>Agent \"Reply with done\" finished</summary>\n<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>\n<result>done</result>\n<usage><subagent_tokens>21014</subagent_tokens><tool_uses>0</tool_uses><duration_ms>907</duration_ms></usage>\n</task-notification>"
+}

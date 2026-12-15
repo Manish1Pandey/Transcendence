@@ -1,0 +1,22 @@
+# Generated documents (SRS, FRD, DFD). Replace per project with <root>/.transcendence/docs.toml; keys left out keep these values.
+# Everything in a generated document is derived from the code index, the rules file and the security tags. What code cannot
+# say (purpose, stakeholders, targets, acceptance criteria) is listed as "not derivable" unless you state it here:
+#
+# title = "Payments service"
+# purpose = "Moves money between wallets."
+# [[requirement]]
+# id = "REQ-1"
+# text = "A transfer above the daily limit is refused."
+# priority = "must"                 # optional
+# paths = ["src/transfer/**"]       # optional: files that implement it, listed under the requirement in the FRD
+#
+# Components are directories this many levels below the project root. Unset: the smallest depth (1 to 3) that gives 3 or more.
+# component_depth = 2
+
+symbols_per_component = 15
+max_components = 25
+max_imports = 15
+max_flows = 60
+
+# Test code: files matching these globs are set apart (counted, but not components, functions or flows).
+test_paths = ["**/test/**", "**/tests/**", "**/__tests__/**", "**/*_test.*", "**/*.test.*", "**/*.spec.*", "**/test_*.*"]

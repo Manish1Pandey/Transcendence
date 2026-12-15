@@ -1,0 +1,14 @@
+name = "go"
+grammar = "go"
+extensions = ["go"]
+calls = ["call_expression"]
+imports = ["import_spec"]
+[[defs]]
+kind = "function_declaration"
+as = "function"
+[[defs]]
+kind = "method_declaration"
+as = "method"
+[[defs]]
+kind = "type_spec"
+as = "class"

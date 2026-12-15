@@ -1,0 +1,9 @@
+{
+ "session_id": "4ec87795-292a-4c66-b2ea-356011e6c93e",
+ "transcript_path": "/Users/dev/.claude/projects/-work-proj/4ec87795-292a-4c66-b2ea-356011e6c93e.jsonl",
+ "cwd": "/work/proj",
+ "prompt_id": "f9dd300b-7e1e-4e0d-ae7c-c6ca12d531dc",
+ "permission_mode": "default",
+ "hook_event_name": "UserPromptSubmit",
+ "prompt": "Run the shell command: echo livehook-ok . Then use the Agent tool to start one general-purpose subagent whose only job is to reply with the single word done. Then reply finished."
+}

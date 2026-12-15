@@ -1,0 +1,14 @@
+name = "javascript"
+grammar = "javascript"
+extensions = ["js", "jsx", "mjs", "cjs"]
+calls = ["call_expression"]
+imports = ["import_statement"]
+[[defs]]
+kind = "function_declaration"
+as = "function"
+[[defs]]
+kind = "method_definition"
+as = "method"
+[[defs]]
+kind = "class_declaration"
+as = "class"

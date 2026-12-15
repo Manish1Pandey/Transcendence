@@ -1,0 +1,48 @@
+# Toolchains Transcendence recognises. Replace per project with <root>/.transcendence/environment.toml (same format; a toolchain
+# with the same name overrides). A toolchain is "in the project" when one of its manifests exists in the project root;
+# `commands` are the program names that count as using it when an agent runs them in a shell; `version` is run (3 s limit)
+# only for toolchains found in the project.
+shell_tools = ["Bash"]
+
+[[toolchain]]
+name = "Rust"
+manifests = ["Cargo.toml"]
+commands = ["cargo", "rustc", "rustup", "rustfmt", "clippy-driver"]
+version = ["rustc", "--version"]
+
+[[toolchain]]
+name = "Dart / Flutter"
+manifests = ["pubspec.yaml"]
+commands = ["flutter", "dart"]
+version = ["dart", "--version"]
+
+[[toolchain]]
+name = "Node"
+manifests = ["package.json"]
+commands = ["node", "npm", "npx", "pnpm", "yarn", "bun", "deno"]
+version = ["node", "--version"]
+
+[[toolchain]]
+name = "Python"
+manifests = ["pyproject.toml", "requirements.txt", "setup.py", "Pipfile"]
+commands = ["python", "python3", "pip", "pip3", "pytest", "poetry", "uv"]
+version = ["python3", "--version"]
+
+[[toolchain]]
+name = "Go"
+manifests = ["go.mod"]
+commands = ["go", "gofmt"]
+version = ["go", "version"]
+
+[[toolchain]]
+name = "JVM (Gradle / Maven)"
+manifests = ["build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts", "pom.xml"]
+commands = ["gradle", "gradlew", "./gradlew", "mvn", "java", "javac", "kotlinc"]
+version = ["java", "-version"]
+
+[[toolchain]]
+name = "Git"
+manifests = []
+commands = ["git", "gh"]
+version = ["git", "--version"]
+always = true

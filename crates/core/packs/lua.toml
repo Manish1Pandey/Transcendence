@@ -1,0 +1,8 @@
+name = "lua"
+grammar = "lua"
+extensions = ["lua"]
+calls = ["function_call"]
+imports = []
+[[defs]]
+kind = "function_declaration"
+as = "function"

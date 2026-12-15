@@ -1,0 +1,112 @@
+# Adapter profile: everything agent-specific lives here, none in the core.
+name = "claude-code"
+detect = ["~/.claude/settings.json", "~/.claude/projects"]
+
+[config]
+file = "~/.claude/settings.json"
+hooks_key = "hooks"
+events = ["UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure", "SubagentStart", "SubagentStop", "Stop", "SessionStart", "SessionEnd"]
+matcher = "*"
+command = "{exe} hook --profile {profile} {event}"
+marker = "transcendence"
+
+# Hook stdin JSON keys (dotted paths allowed).
+[payload]
+session = "session_id"
+cwd = "cwd"
+tool = "tool_name"
+tool_input = "tool_input"
+tool_output = "tool_response"
+tool_id = "tool_use_id"
+prompt = "prompt"
+agent = "agent_id"
+agent_type = "agent_type"
+duration = "duration_ms"
+error = "error"
+message = "last_assistant_message"
+permission_mode = "permission_mode"
+
+# Hook event name -> core event kind:
+#   prompt | tool_start | tool_end | tool_fail | turn_end | agent_start | agent_end | session_start | session_end | other
+# turn_end closes the main agent's unfinished tool calls, agent_end a subagent's, session_end all of them:
+# a tool that was blocked, denied or interrupted never reports back (verified on real captures).
+[kinds]
+UserPromptSubmit = "prompt"
+PreToolUse = "tool_start"
+PostToolUse = "tool_end"
+PostToolUseFailure = "tool_fail"
+Stop = "turn_end"
+SubagentStart = "agent_start"
+SubagentStop = "agent_end"
+SessionStart = "session_start"
+SessionEnd = "session_end"
+
+[prompts]
+skip = ["<system-reminder>"]
+system = ["<task-notification>"]
+
+[transcripts]
+globs = [
+  "~/.claude/projects/*/*.jsonl",
+  "~/.claude/projects/*/*/subagents/agent-*.jsonl",
+  "~/.claude/projects/*/*/subagents/workflows/*/agent-*.jsonl",
+]
+format = "blocks-v1"          # records with message.content blocks: text | thinking | tool_use | tool_result
+type_key = "type"
+session_key = "sessionId"
+ts_key = "timestamp"
+uuid_key = "uuid"
+parent_key = "parentUuid"
+sidechain_key = "isSidechain"
+agent_key = "agentId"
+cwd_key = "cwd"
+model_path = "message.model"
+usage_path = "message.usage"
+message_id_path = "message.id"
+
+# Tools served by an external (MCP) server are named mcp__<server>__<tool>; group 1 is the server.
+[tools]
+server_pattern = '^mcp__(.+?)__'
+
+[background]
+start_flag = "run_in_background"
+notice_tag = "task-notification"
+
+# Files that configure the agent; Transcendence watches them for changes.
+[environment]
+user_files = ["~/.claude/settings.json", "~/.claude/CLAUDE.md"]
+project_files = ["CLAUDE.md", ".mcp.json", ".claude/settings.json", ".claude/settings.local.json"]
+
+# What describes an agent: skills, instruction files, memory, and transcript system records kept as events.
+[agents]
+skill_tool = "Skill"
+skill_key = "skill"
+instruction_files = ["~/.claude/CLAUDE.md", "CLAUDE.md"]
+memory_glob = "~/.claude/projects/{project_key}/memory/*.md"
+
+[[agents.system_events]]
+subtype = "compact_boundary"
+kind = "compaction"
+fields = { trigger = "compactMetadata.trigger", pre_tokens = "compactMetadata.preTokens", post_tokens = "compactMetadata.postTokens", duration_ms = "compactMetadata.durationMs" }
+
+[[agents.system_events]]
+subtype = "api_error"
+kind = "api_retry"
+text_path = "error.message"
+fields = { attempt = "retryAttempt", max = "maxRetries", wait_ms = "retryInMs", source = "source" }
+
+[[agents.system_events]]
+subtype = "model_refusal_fallback"
+kind = "model_fallback"
+fields = { from = "originalModel", to = "fallbackModel", trigger = "trigger", scope = "scope" }
+
+[[agents.system_events]]
+subtype = "model_refusal_no_fallback"
+kind = "model_refusal"
+fields = { model = "originalModel", category = "apiRefusalCategory" }
+
+# What the hook prints to stop a tool call (PreToolUse) or warn the agent. {reason} becomes a JSON string.
+[guard]
+event = "PreToolUse"
+deny = '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":{reason}}}'
+warn = '{"hookSpecificOutput":{"hookEventName":"PreToolUse","additionalContext":{reason}}}'

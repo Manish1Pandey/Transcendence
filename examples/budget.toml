@@ -1,0 +1,15 @@
+# Copy to <project>/.transcendence/budget.toml (or ~/.transcendence/budget.toml).
+[[budget]]
+name = "daily tokens"
+scope = "day"
+measure = "tokens"
+limit = 2000000
+warn_at = 0.8
+action = "block"
+
+[[budget]]
+name = "calls per request"
+scope = "task"
+measure = "tool_calls"
+limit = 60
+action = "warn"

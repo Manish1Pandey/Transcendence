@@ -1,0 +1,10 @@
+name = "stale-backups"
+version = "1.0.0"
+api = 1
+description = "Flags backup files (*.bak, *~) left in the project"
+
+[[check]]
+id = "no-backups"
+run = ["sh", "check.sh"]
+severity = "warn"
+message = "backup files do not belong in the project"

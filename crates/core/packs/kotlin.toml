@@ -1,0 +1,14 @@
+name = "kotlin"
+grammar = "kotlin"
+extensions = ["kt", "kts"]
+calls = ["call_expression"]
+imports = ["import"]
+[[defs]]
+kind = "function_declaration"
+as = "function"
+[[defs]]
+kind = "class_declaration"
+as = "class"
+[[defs]]
+kind = "object_declaration"
+as = "class"

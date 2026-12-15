@@ -1,0 +1,20 @@
+name = "java"
+grammar = "java"
+extensions = ["java"]
+calls = ["method_invocation"]
+imports = ["import_declaration"]
+[[defs]]
+kind = "method_declaration"
+as = "method"
+[[defs]]
+kind = "constructor_declaration"
+as = "method"
+[[defs]]
+kind = "class_declaration"
+as = "class"
+[[defs]]
+kind = "interface_declaration"
+as = "interface"
+[[defs]]
+kind = "enum_declaration"
+as = "class"

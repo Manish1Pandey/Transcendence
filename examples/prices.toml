@@ -1,0 +1,8 @@
+# Copy to <project>/.transcendence/prices.toml or ~/.transcendence/prices.toml. Rates per million tokens; put your own.
+currency = "USD"
+
+[[model]]
+matches = "model-a"
+input = 3.0
+output = 15.0
+cache = 0.3
