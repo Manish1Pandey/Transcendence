@@ -30,6 +30,19 @@ class SelectedReasoning extends Notifier<int?> {
 
 const _kind = DayFilter(kind: 'thinking');
 
+/// Which reasoning blocks are listed: null follows the default (only those with text, when any exist).
+final reasoningTextOnlyProvider = NotifierProvider<ReasoningTextOnly, bool?>(ReasoningTextOnly.new);
+
+class ReasoningTextOnly extends Notifier<bool?> {
+  @override
+  bool? build() {
+    ref.watch(selectedDayProvider);
+    return null;
+  }
+
+  void set(bool v) => state = v;
+}
+
 /// What the model reasoned, per day: every reasoning block, its text when the agent stored it, and an honest marker when it did not.
 class ReasoningScreen extends HookConsumerWidget {
   const ReasoningScreen({super.key});
@@ -79,7 +92,9 @@ class _Body extends ConsumerWidget {
     final p = DsTheme.of(context).p;
     final t = Theme.of(context).textTheme;
     final wide = MediaQuery.sizeOf(context).width >= 1000;
-    final timeline = ref.watch(timelineProvider(TimelineKey(day, _kind)));
+    final textOnly = ref.watch(reasoningTextOnlyProvider) ?? (totals.thinkingWithText > 0);
+    final key = TimelineKey(day, _kind, newestFirst: true, withText: textOnly);
+    final timeline = ref.watch(timelineProvider(key));
     final selectedId = ref.watch(selectedReasoningProvider);
     final stored = totals.thinkingWithText;
     final missing = totals.thinkingNotStored;
@@ -124,13 +139,13 @@ class _Body extends ConsumerWidget {
                   if (x.next != null)
                     Padding(
                       padding: const EdgeInsets.only(top: DsSpace.x2),
-                      child: OutlinedButton(onPressed: x.loadingMore ? null : () => ref.read(timelineProvider(TimelineKey(day, _kind)).notifier).loadMore(), child: Text(x.loadingMore ? 'Loading…' : 'Load more')),
+                      child: OutlinedButton(onPressed: x.loadingMore ? null : () => ref.read(timelineProvider(key).notifier).loadMore(), child: Text(x.loadingMore ? 'Loading…' : 'Load more')),
                     ),
                 ]),
               );
             }
             final e = x.items[i];
-            return EventRow(event: e, selected: e.id == selectedId, onTap: () => ref.read(selectedReasoningProvider.notifier).select(e.id));
+            return ReasoningRow(event: e, selected: e.id == selectedId, onTap: () => ref.read(selectedReasoningProvider.notifier).select(e.id));
           },
         );
       },
@@ -140,7 +155,15 @@ class _Body extends ConsumerWidget {
     for (final e in timeline.value?.items ?? const <EventItem>[]) {
       if (e.id == selectedId) selected = e;
     }
-    final listPanel = DsPanel(padding: EdgeInsets.zero, child: list);
+    final choose = Padding(
+      padding: const EdgeInsets.fromLTRB(DsSpace.x3, DsSpace.x2, DsSpace.x3, DsSpace.x1),
+      child: Wrap(spacing: DsSpace.x2, runSpacing: DsSpace.x1, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        ChoiceChip(label: Text('Text stored (${fmtCount(stored)})'), selected: textOnly, onSelected: (_) => ref.read(reasoningTextOnlyProvider.notifier).set(true)),
+        ChoiceChip(label: Text('All (${fmtCount(totals.thinkingBlocks)})'), selected: !textOnly, onSelected: (_) => ref.read(reasoningTextOnlyProvider.notifier).set(false)),
+        Text('Latest first', style: t.bodySmall),
+      ]),
+    );
+    final listPanel = DsPanel(padding: EdgeInsets.zero, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [choose, Expanded(child: list)]));
     final detail = selected == null ? null : DsPanel(child: SingleChildScrollView(child: ReasoningDetail(preview: selected)));
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -156,6 +179,48 @@ class _Body extends ConsumerWidget {
             : Column(children: [Expanded(flex: 3, child: listPanel), if (detail != null) ...[const SizedBox(height: DsSpace.x3), Expanded(flex: 2, child: detail)]]),
       ),
     ]);
+  }
+}
+
+/// One reasoning block in the list: its text right there when it was stored, an honest marker when it was not.
+class ReasoningRow extends StatelessWidget {
+  const ReasoningRow({super.key, required this.event, required this.selected, required this.onTap});
+  final EventItem event;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = DsTheme.of(context).p;
+    final t = Theme.of(context).textTheme;
+    final l = lookOf(event);
+    final has = event.input.trim().isNotEmpty;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: 'Reasoning at ${fmtTime(event.tsMs)}, ${has ? 'text stored' : 'text not stored'}',
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: DsRadius.mdAll,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: DsSpace.x3, vertical: DsSpace.x2),
+          decoration: BoxDecoration(
+            borderRadius: DsRadius.mdAll,
+            color: selected ? p.accent.withValues(alpha: 0.10) : Colors.transparent,
+            border: Border.all(color: selected ? p.accent.withValues(alpha: 0.45) : Colors.transparent),
+          ),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SizedBox(width: 72, child: Text(fmtTime(event.tsMs), style: TextStyle(fontFamily: DsFont.mono, fontSize: 12, color: p.muted))),
+            SizedBox(width: 92, child: Align(alignment: Alignment.centerLeft, child: DsBadge(label: l.actorLabel, tone: l.actorTone))),
+            Expanded(
+              child: has
+                  ? Text(event.input.trim(), maxLines: 6, overflow: TextOverflow.ellipsis, style: t.bodyMedium?.copyWith(color: p.text, height: 1.5))
+                  : Text(reasoningNotStored, style: t.bodyMedium?.copyWith(color: p.faint, fontStyle: FontStyle.italic)),
+            ),
+          ]),
+        ),
+      ),
+    );
   }
 }
 

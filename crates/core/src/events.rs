@@ -40,7 +40,8 @@ impl Redactor {
         Ok(Redactor { max: c.max_chars, luhn: c.card_luhn, pats, card: Regex::new(r"\b\d(?:[ -]?\d){12,18}\b")? })
     }
 
-    pub fn clean(&self, s: &str) -> String {
+    /// Secrets and card numbers masked, no length limit.
+    pub fn scrub(&self, s: &str) -> String {
         let mut out = s.to_string();
         for (n, r) in &self.pats {
             out = r.replace_all(&out, format!("[REDACTED:{n}]").as_str()).to_string();
@@ -51,6 +52,11 @@ impl Redactor {
                 if (13..=19).contains(&d.len()) && luhn(&d) { "[REDACTED:card]".to_string() } else { c[0].to_string() }
             }).to_string();
         }
+        out
+    }
+
+    pub fn clean(&self, s: &str) -> String {
+        let mut out = self.scrub(s);
         if out.chars().count() > self.max {
             out = out.chars().take(self.max).collect::<String>() + "…[truncated]";
         }
@@ -110,7 +116,12 @@ pub fn open(path: &Path) -> Result<Connection> {
          CREATE TABLE IF NOT EXISTS hook_firings(id INTEGER PRIMARY KEY, ts_ms INTEGER, day TEXT, profile TEXT, event TEXT, session TEXT, tool TEXT);
          CREATE INDEX IF NOT EXISTS hf_day ON hook_firings(day, ts_ms);
          CREATE TABLE IF NOT EXISTS config_snapshots(id INTEGER PRIMARY KEY, path TEXT, hash TEXT, bytes INTEGER, seen_ms INTEGER);
-         CREATE INDEX IF NOT EXISTS cs_path ON config_snapshots(path, id);",
+         CREATE INDEX IF NOT EXISTS cs_path ON config_snapshots(path, id);
+         CREATE TABLE IF NOT EXISTS network(
+           id INTEGER PRIMARY KEY, ts_ms INTEGER, day TEXT, kind TEXT, method TEXT, path TEXT, query TEXT, status INTEGER,
+           ms INTEGER, req_bytes INTEGER, resp_bytes INTEGER, conn TEXT, req_headers TEXT, resp_headers TEXT,
+           req_body TEXT, resp_body TEXT, truncated INTEGER DEFAULT 0, note TEXT);
+         CREATE INDEX IF NOT EXISTS net_day ON network(day, ts_ms);",
     )?;
     // Migration: older databases lack `abandoned` (a tool call that never reported back).
     let has: bool = c.prepare("SELECT 1 FROM pragma_table_info('events') WHERE name='abandoned'")?.exists([])?;
@@ -177,6 +188,10 @@ pub struct ListFilter<'a> {
     /// Resume after this (ts_ms, id): the cursor returned as `next` by the previous page.
     pub after: Option<(i64, i64)>,
     pub limit: i64,
+    /// Newest first. The cursor then continues backwards in time instead of forwards.
+    pub newest_first: bool,
+    /// Only events that carry text (for reasoning: the blocks whose text was actually stored).
+    pub with_text: bool,
 }
 
 pub fn list(c: &Connection, day: &str, f: &ListFilter) -> Result<Value> {
@@ -184,12 +199,13 @@ pub fn list(c: &Connection, day: &str, f: &ListFilter) -> Result<Value> {
     let k = f.kind.unwrap_or("%");
     let a = match f.actor { Some(x) => format!("{}%", x.replace('%', "").replace('_', "")), None => "%".to_string() };
     let (from, to) = (f.from_ms.unwrap_or(i64::MIN), f.to_ms.unwrap_or(i64::MAX));
-    let (a_ts, a_id) = f.after.unwrap_or((i64::MIN, i64::MIN));
+    let (a_ts, a_id) = f.after.unwrap_or(if f.newest_first { (i64::MAX, i64::MAX) } else { (i64::MIN, i64::MIN) });
+    let (past, order) = if f.newest_first { ("(ts_ms<?7 OR (ts_ms=?7 AND id<?8))", "ORDER BY ts_ms DESC,id DESC") } else { ("(ts_ms>?7 OR (ts_ms=?7 AND id>?8))", "ORDER BY ts_ms,id") };
     let limit = f.limit.clamp(1, 5000);
-    const WHERE: &str = "day=?1 AND session LIKE ?2 AND kind LIKE ?3 AND actor LIKE ?4 AND ts_ms>=?5 AND ts_ms<?6";
-    let total: i64 = c.query_row(&format!("SELECT COUNT(*) FROM events WHERE {WHERE}"), params![day, s, k, a, from, to], |r| r.get(0))?;
+    let where_ = format!("day=?1 AND session LIKE ?2 AND kind LIKE ?3 AND actor LIKE ?4 AND ts_ms>=?5 AND ts_ms<?6{}", if f.with_text { " AND length(input)>0" } else { "" });
+    let total: i64 = c.query_row(&format!("SELECT COUNT(*) FROM events WHERE {where_}"), params![day, s, k, a, from, to], |r| r.get(0))?;
     let items = rows(c, &format!("SELECT id,uid,ts_ms,session,actor,kind,name,project,substr(input,1,300) input,substr(output,1,300) output,length(input) input_len,length(output) output_len,ok,ms,tin,tout,tcache,model,source,done,abandoned
-        FROM events WHERE {WHERE} AND (ts_ms>?7 OR (ts_ms=?7 AND id>?8)) ORDER BY ts_ms,id LIMIT ?9"), &[&day, &s, &k, &a, &from, &to, &a_ts, &a_id, &(limit + 1)])?;
+        FROM events WHERE {where_} AND {past} {order} LIMIT ?9"), &[&day, &s, &k, &a, &from, &to, &a_ts, &a_id, &(limit + 1)])?;
     // One row of lookahead: a cursor only when another page really exists.
     let more = items.len() as i64 > limit;
     let items: Vec<Value> = items.into_iter().take(limit as usize).collect();
@@ -454,6 +470,7 @@ pub fn prune(c: &Connection, before_day: &str, apply: bool) -> Result<Value> {
         }
         c.execute("DELETE FROM events WHERE day<?1", [before_day])?;
         c.execute("DELETE FROM hook_firings WHERE day<?1", [before_day])?;
+        c.execute("DELETE FROM network WHERE day<?1", [before_day])?;
         c.execute_batch("VACUUM")?;
     }
     Ok(json!({"before": before_day, "days": days.len(), "events": total, "applied": apply && !days.is_empty(),

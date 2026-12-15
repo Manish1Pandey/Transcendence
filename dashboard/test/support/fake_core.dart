@@ -80,8 +80,20 @@ class FakeCore {
   final String today;
   final requests = <Uri>[];
 
+  /// The network log of [requestsDay].
+  static final List<Map<String, dynamic>> netCalls = [
+    {'id': 1, 'ts_ms': DateTime(2026, 12, 4, 9, 0, 1).millisecondsSinceEpoch, 'kind': 'hook', 'method': 'UserPromptSubmit', 'path': 'claude-code: ', 'query': '', 'status': 200, 'ms': 4, 'req_bytes': 60, 'resp_bytes': 0, 'conn': '', 'truncated': 0, 'note': 'recorded', 'req_headers': '{}', 'resp_headers': '{}', 'req_body': '{"session_id":"s1","prompt":"hello"}', 'resp_body': ''},
+    {'id': 2, 'ts_ms': DateTime(2026, 12, 4, 9, 0, 2).millisecondsSinceEpoch, 'kind': 'http', 'method': 'GET', 'path': '/api/health', 'query': '', 'status': 200, 'ms': 3, 'req_bytes': 0, 'resp_bytes': 40, 'conn': '', 'truncated': 0, 'note': '', 'req_headers': '{"authorization":"Bearer abc123","host":"127.0.0.1:7878"}', 'resp_headers': '{"content-type":"application/json"}', 'req_body': '', 'resp_body': '{"ok":true,"version":"0.1.0","last_event_id":12}'},
+    {'id': 3, 'ts_ms': DateTime(2026, 12, 4, 9, 0, 3).millisecondsSinceEpoch, 'kind': 'http', 'method': 'GET', 'path': '/api/nothing', 'query': 'token=abc123', 'status': 404, 'ms': 1, 'req_bytes': 0, 'resp_bytes': 0, 'conn': '', 'truncated': 0, 'note': '', 'req_headers': '{}', 'resp_headers': '{}', 'req_body': '', 'resp_body': ''},
+    {'id': 4, 'ts_ms': DateTime(2026, 12, 4, 9, 0, 4).millisecondsSinceEpoch, 'kind': 'ws', 'method': 'SEND', 'path': '/api/stream', 'query': '', 'status': null, 'ms': 0, 'req_bytes': 0, 'resp_bytes': 30, 'conn': 'ws-1', 'truncated': 0, 'note': '', 'req_headers': '{}', 'resp_headers': '{}', 'req_body': '', 'resp_body': '{"id":7,"kind":"prompt"}'},
+  ];
+
   /// Days that have data: 12-12 has 40 events, 12-11 has 450 (so it pages), 12-10 is removed, anything else is empty.
   static const busyDay = '2026-12-11';
+
+  /// 205 events: the newest 200 start in the middle of a prompt's responses.
+  static const splitDay = '2026-12-02';
+  bool withSplitDay = false;
   static const removedDay = '2026-12-10';
 
   /// 12-07: reasoning with stored text (one long enough to be cut in lists). 12-06: reasoning the agent never stored.
@@ -230,7 +242,7 @@ class FakeCore {
 
   static int countOf(String day) => day == requestsDay ? 10 : day == reasoningDay ? 6 : (day == unstoredDay ? 3 : _plainCount(day));
 
-  static int _plainCount(String day) => day == '2026-12-12' ? 40 : (day == busyDay ? 450 : 0);
+  static int _plainCount(String day) => day == '2026-12-12' ? 40 : (day == busyDay ? 450 : (day == splitDay ? 205 : 0));
 
   List<Map<String, dynamic>> eventsOf(String day) {
     if (day == reasoningDay || day == unstoredDay) return _reasoningEvents(day);
@@ -277,6 +289,7 @@ class FakeCore {
       return _json({
         'removed_days': [removedDay, '2026-12-01'],
         'items': [
+          if (withSplitDay) {'day': splitDay, 'events': 205, 'tokens': 1000, 'errors': 0},
           {'day': busyDay, 'events': 450, 'tokens': 120000, 'errors': 18},
           {'day': '2026-12-12', 'events': 40, 'tokens': 9000, 'errors': 1},
           {'day': '2026-12-05', 'events': 4, 'tokens': 100, 'errors': 0},
@@ -1016,6 +1029,28 @@ class FakeCore {
       }
       return http.Response(jsonEncode({'error': 'no such event'}), 400, headers: {'content-type': 'application/json'});
     }
+    final netd = RegExp(r'^/api/day/(\d{4}-\d{2}-\d{2})/network$').firstMatch(path);
+    if (netd != null) {
+      final q = r.url.queryParameters;
+      final all = netd.group(1) == requestsDay ? netCalls : <Map<String, dynamic>>[];
+      var items = all.where((c) {
+        if ((q['kind'] ?? '').isNotEmpty && c['kind'] != q['kind']) return false;
+        if ((q['q'] ?? '').isNotEmpty && !'${c['path']} ${c['query']} ${c['method']}'.contains(q['q']!)) return false;
+        if (q['failed'] == '1' && (c['status'] as int? ?? 0) < 400) return false;
+        return true;
+      }).toList()
+        ..sort((a, b) => (b['id'] as int).compareTo(a['id'] as int));
+      items = items.take(int.tryParse(q['limit'] ?? '') ?? 200).toList();
+      return _json({'day': netd.group(1), 'items': [for (final c in items) {...c}..removeWhere((k, _) => k.startsWith('req_b') && k != 'req_bytes' || k.startsWith('resp_b') && k != 'resp_bytes' || k.endsWith('_headers'))], 'total': all.length, 'next': null});
+    }
+    final netone = RegExp(r'^/api/network/(\d+)$').firstMatch(path);
+    if (netone != null) {
+      final id = int.parse(netone.group(1)!);
+      for (final c in netCalls) {
+        if (c['id'] == id) return _json(c);
+      }
+      return http.Response(jsonEncode({'error': 'no such call'}), 400, headers: {'content-type': 'application/json'});
+    }
     final rq = RegExp(r'^/api/request/(\d+)$').firstMatch(path);
     if (rq != null) {
       final id = int.parse(rq.group(1)!);
@@ -1071,7 +1106,7 @@ class FakeCore {
       case '/tree':
         if (all.isEmpty) return _json({'day': day, 'sessions': []});
         final t0 = all.first['ts_ms'] as int;
-        Map<String, dynamic> agent(String actor, String role, String status, int events, {String type = '', Map<String, dynamic>? spawn, int errors = 0, int abandoned = 0}) => {
+        Map<String, dynamic> agent(String actor, String role, String status, int events, {String type = '', Map<String, dynamic>? spawn, int errors = 0, int abandoned = 0, int first = 1000}) => {
               'actor': actor,
               'role': role,
               'agent_id': actor.startsWith('subagent:') ? actor.substring(9) : '',
@@ -1083,7 +1118,7 @@ class FakeCore {
               'abandoned': abandoned,
               'tokens_in': events * 100,
               'tokens_out': events * 20,
-              'first_ms': t0 + 1000,
+              'first_ms': t0 + first,
               'last_ms': t0 + 600000,
               'parent': role == 'subagent' ? 'agent' : null,
               'spawned_by': spawn,
@@ -1103,8 +1138,8 @@ class FakeCore {
               'agents': [
                 agent('agent', 'main', 'main', 200, errors: 3),
                 agent('subagent:a1b2c3d4e5', 'subagent', 'finished', 60, type: 'reviewer', spawn: {'id': 5001, 'name': 'Agent', 'ts_ms': t0 + 900, 'link': 'inferred'}),
-                agent('subagent:f0e1d2c3b4', 'subagent', 'running', 30, type: 'tester', spawn: {'id': 5002, 'name': 'Agent', 'ts_ms': t0 + 800, 'link': 'ambiguous'}),
-                agent('subagent:q9r8s7t6u5', 'subagent', 'no stop seen', 10, abandoned: 2),
+                agent('subagent:f0e1d2c3b4', 'subagent', 'running', 30, first: 3000, type: 'tester', spawn: {'id': 5002, 'name': 'Agent', 'ts_ms': t0 + 800, 'link': 'ambiguous'}),
+                agent('subagent:q9r8s7t6u5', 'subagent', 'no stop seen', 10, first: 2000, abandoned: 2),
               ],
             },
             {
@@ -1137,6 +1172,7 @@ class FakeCore {
           if (sn != null && e['session'] != sn) return false;
           final k = q['kind'];
           if (k != null && e['kind'] != k) return false;
+          if (q['has_text'] == '1' && (e['input'] as String).isEmpty) return false;
           final from = int.tryParse(q['from_ms'] ?? '');
           final to = int.tryParse(q['to_ms'] ?? '');
           if (from != null && (e['ts_ms'] as int) < from) return false;
@@ -1144,8 +1180,10 @@ class FakeCore {
           return true;
         }).toList();
         final total = rows.length;
+        final desc = q['order'] == 'desc';
+        if (desc) rows = rows.reversed.toList(); // the fake events are stored oldest first
         final aid = int.tryParse(q['after_id'] ?? '');
-        if (aid != null) rows = rows.where((e) => (e['id'] as int) > aid).toList();
+        if (aid != null) rows = rows.where((e) => desc ? (e['id'] as int) < aid : (e['id'] as int) > aid).toList();
         final limit = int.parse(q['limit'] ?? '500');
         final page = rows.take(limit).map(_public).toList();
         return _json({'day': day, 'total': total, 'items': page, 'next': page.length == limit && rows.length > limit ? {'ts_ms': page.last['ts_ms'], 'id': page.last['id']} : null});

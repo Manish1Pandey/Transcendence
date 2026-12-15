@@ -80,6 +80,13 @@ final dayRequestsProvider = FutureProvider.family<Cached<List<RequestSummary>>, 
 
 final requestDetailProvider = FutureProvider.autoDispose.family<Cached<RequestDetail>, int>((ref, id) async => (await ref.watch(repositoryProvider.future)).request(id), retry: noRetry);
 
+/// Filters of the Network screen.
+typedef NetKey = ({String day, String? kind, String q, bool failed, int limit});
+
+final networkProvider = FutureProvider.family<Cached<NetPage>, NetKey>((ref, k) async => (await ref.watch(repositoryProvider.future)).network(k.day, kind: k.kind, q: k.q, failed: k.failed, limit: k.limit), retry: noRetry);
+
+final networkCallProvider = FutureProvider.autoDispose.family<Cached<NetDetail>, int>((ref, id) async => (await ref.watch(repositoryProvider.future)).networkCall(id), retry: noRetry);
+
 final dayTreeProvider = FutureProvider.family<Cached<List<SessionNode>>, String>((ref, day) async => (await ref.watch(repositoryProvider.future)).tree(day), retry: noRetry);
 
 final dayActorsProvider = FutureProvider.family<Cached<List<ActorStat>>, String>((ref, day) async => (await ref.watch(repositoryProvider.future)).actors(day), retry: noRetry);

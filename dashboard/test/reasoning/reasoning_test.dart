@@ -66,9 +66,25 @@ void main() {
     expect(find.text('5'), findsWidgets); // 5 blocks
     expect(find.text('3'), findsWidgets); // 3 with text
     expect(find.text('2'), findsWidgets); // 2 without
-    expect(find.byType(EventRow), findsNWidgets(5), reason: 'only reasoning events, not the prompt');
+    expect(find.byType(ReasoningRow), findsNWidgets(3), reason: 'text exists, so the blocks that carry it are listed first');
+    expect(find.text('Text stored (3)'), findsOneWidget);
+    expect(find.text('All (5)'), findsOneWidget);
+    await t.tap(find.text('All (5)'));
+    await settle(t);
+    expect(find.byType(ReasoningRow), findsNWidgets(5), reason: 'only reasoning events, not the prompt');
     expect(find.textContaining('did not write any reasoning text'), findsNothing, reason: 'text exists, so no "nothing stored" banner');
     expect(core.requests.any((u) => u.queryParameters['kind'] == 'thinking'), isTrue);
+  });
+
+  testWidgets('the latest reasoning is on top, and a stored thought is readable right in its row', (t) async {
+    final core = FakeCore();
+    await openReasoning(t, core, FakeCore.reasoningDay);
+    final ids = [for (final r in t.widgetList<ReasoningRow>(find.byType(ReasoningRow))) r.event.id];
+    expect(ids, [for (final i in ids) i]..sort((a, b) => b.compareTo(a)), reason: 'latest first: $ids');
+    expect(ids.first, greaterThan(ids.last));
+    expect(core.requests.lastWhere((u) => u.path.endsWith('/events')).queryParameters['order'], 'desc');
+    expect(core.requests.lastWhere((u) => u.path.endsWith('/events')).queryParameters['has_text'], '1');
+    expect(find.textContaining('The amount arrives as a string'), findsOneWidget, reason: 'the thought itself, without clicking');
   });
 
   testWidgets('opening a long block fetches and shows the complete text and how long it took', (t) async {
@@ -85,6 +101,8 @@ void main() {
   testWidgets('a block without stored text says so and never invents a thought', (t) async {
     final core = FakeCore();
     final c = await openReasoning(t, core, FakeCore.reasoningDay);
+    await t.tap(find.text('All (5)'));
+    await settle(t);
     await openBlock(t, c, 7003);
     expect(find.text('text not stored'), findsOneWidget);
     expect(find.textContaining(reasoningNotStored), findsWidgets);
@@ -109,7 +127,7 @@ void main() {
     final core = FakeCore();
     await openReasoning(t, core, FakeCore.unstoredDay);
     expect(find.textContaining('did not write any reasoning text'), findsOneWidget);
-    expect(find.byType(EventRow), findsNWidgets(2));
+    expect(find.byType(ReasoningRow), findsNWidgets(2), reason: 'nothing has text, so everything is listed');
     expect(find.textContaining(reasoningNotStored), findsWidgets);
   });
 
@@ -141,7 +159,7 @@ void main() {
     final offline = FakeCore(offline: true);
     await openReasoning(t, offline, FakeCore.reasoningDay, mirror: mirror);
     expect(find.textContaining('offline copy'), findsWidgets);
-    expect(find.byType(EventRow), findsNWidgets(5));
+    expect(find.byType(ReasoningRow), findsNWidgets(3), reason: 'the offline copy keeps the same view: the blocks with text');
   });
 
   for (final light in [false, true]) {

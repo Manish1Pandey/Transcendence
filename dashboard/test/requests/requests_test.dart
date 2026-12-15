@@ -68,6 +68,11 @@ void main() {
     expect(find.text('1 errors'), findsOneWidget);
   });
 
+  testWidgets('the latest request is on top of the list', (t) async {
+    await openRequests(t, FakeCore(), FakeCore.requestsDay);
+    expect(t.getTopLeft(find.textContaining('Now run the whole suite')).dy, lessThan(t.getTopLeft(find.textContaining('requirement 0 must hold')).dy));
+  });
+
   testWidgets('a request shows its complete input and output, not the 300-character preview', (t) async {
     final core = FakeCore();
     final c = await openRequests(t, core, FakeCore.requestsDay);

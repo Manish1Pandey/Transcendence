@@ -8,6 +8,7 @@ import '../features/docs/docs_screen.dart';
 import '../features/plugins/plugins_screen.dart';
 import '../features/day/day_screen.dart';
 import '../features/live/live_screen.dart';
+import '../features/network/network_screen.dart';
 import '../features/reasoning/reasoning_screen.dart';
 import '../features/ledger/ledger_screen.dart';
 import '../features/radar/radar_screen.dart';
@@ -41,6 +42,7 @@ final sectionsProvider = Provider<List<Section>>((ref) => [
       Section(id: 'radar', label: 'Radar', icon: Icons.radar, builder: (_) => const RadarScreen()),
       Section(id: 'requests', label: 'Requests', icon: Icons.forum_outlined, builder: (_) => const RequestsScreen()),
       Section(id: 'tokens', label: 'Tokens', icon: Icons.toll_outlined, builder: (_) => const LedgerScreen()),
+      Section(id: 'network', label: 'Network', icon: Icons.swap_vert, builder: (_) => const NetworkScreen()),
       Section(id: 'agents', label: 'Agents', icon: Icons.account_tree_outlined, builder: (_) => const AgentsScreen()),
       Section(id: 'reasoning', label: 'Reasoning', icon: Icons.psychology_outlined, builder: (_) => const ReasoningScreen()),
       Section(id: 'tools', label: 'Tools', icon: Icons.build_outlined, builder: (_) => const ToolsScreen()),

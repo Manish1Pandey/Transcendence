@@ -65,16 +65,28 @@ class _Body extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final wide = MediaQuery.sizeOf(context).width >= 1000;
-    final selected = ref.watch(selectedAgentProvider);
+    final open = ref.watch(selectedAgentEventProvider);
     final subs = sessions.fold<int>(0, (n, s) => n + s.agents.where((a) => !a.isMain).length);
     final t = Theme.of(context).textTheme;
+    // The session that was active most recently is on top.
+    final latestFirst = [...sessions]..sort((a, b) => b.lastMs.compareTo(a.lastMs));
 
     final list = ListView(children: [
       Padding(padding: const EdgeInsets.only(bottom: DsSpace.x3), child: Text('${sessions.length} ${sessions.length == 1 ? 'session' : 'sessions'} · $subs ${subs == 1 ? 'subagent' : 'subagents'}', style: t.bodySmall)),
-      for (final s in sessions) Padding(padding: const EdgeInsets.only(bottom: DsSpace.x3), child: _SessionCard(day: day, session: s, selected: selected)),
+      for (final s in latestFirst) Padding(padding: const EdgeInsets.only(bottom: DsSpace.x3), child: _SessionCard(day: day, session: s)),
       const _Legend(),
     ]);
-    final detail = selected == null ? null : _AgentPanel(agentKey: selected, node: _find(sessions, selected));
+    final detail = open == null
+        ? null
+        : DsPanel(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                Expanded(child: Text('Event detail', style: t.titleMedium)),
+                IconButton(tooltip: 'Close', icon: const Icon(Icons.close, size: 18), onPressed: () => ref.read(selectedAgentEventProvider.notifier).select(null)),
+              ]),
+              Expanded(child: SingleChildScrollView(child: EventDetail(key: ValueKey(open.id), preview: open))),
+            ]),
+          );
 
     return wide
         ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -83,23 +95,19 @@ class _Body extends ConsumerWidget {
           ])
         : Column(children: [Expanded(flex: 3, child: list), if (detail != null) ...[const SizedBox(height: DsSpace.x3), Expanded(flex: 2, child: detail)]]);
   }
+}
 
-  static AgentNode? _find(List<SessionNode> ss, AgentKey k) {
-    for (final s in ss) {
-      if (s.session != k.session) continue;
-      for (final a in s.agents) {
-        if (a.actor == k.actor) return a;
-      }
-    }
-    return null;
-  }
+/// The main agent first (the others belong to it), then its subagents, the one that started last on top.
+List<AgentNode> _agentsLatestFirst(List<AgentNode> agents) {
+  final main = agents.where((a) => a.isMain).toList();
+  final subs = agents.where((a) => !a.isMain).toList()..sort((a, b) => b.firstMs.compareTo(a.firstMs));
+  return [...main, ...subs];
 }
 
 class _SessionCard extends ConsumerWidget {
-  const _SessionCard({required this.day, required this.session, required this.selected});
+  const _SessionCard({required this.day, required this.session});
   final String day;
   final SessionNode session;
-  final AgentKey? selected;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -116,25 +124,21 @@ class _SessionCard extends ConsumerWidget {
         const SizedBox(height: DsSpace.x1),
         Text('${fmtTime(session.firstMs)}–${fmtTime(session.lastMs)} · ${session.prompts} ${session.prompts == 1 ? 'prompt' : 'prompts'} · ${fmtCount(session.events)} events · ${fmtCount(session.tokensIn + session.tokensOut)} tokens', style: t.bodySmall),
         const SizedBox(height: DsSpace.x3),
-        for (final a in session.agents)
-          _AgentRow(
-            node: a,
-            selected: selected == AgentKey(day, session.session, a.actor),
-            onTap: () => ref.read(selectedAgentProvider.notifier).select(AgentKey(day, session.session, a.actor)),
-          ),
+        for (final a in _agentsLatestFirst(session.agents)) _AgentRow(agentKey: AgentKey(day, session.session, a.actor), node: a),
       ]),
     );
   }
 }
 
-class _AgentRow extends StatelessWidget {
-  const _AgentRow({required this.node, required this.selected, required this.onTap});
+class _AgentRow extends ConsumerWidget {
+  const _AgentRow({required this.agentKey, required this.node});
+  final AgentKey agentKey;
   final AgentNode node;
-  final bool selected;
-  final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final open = ref.watch(openAgentsProvider).contains(agentKey);
+    void onTap() => ref.read(openAgentsProvider.notifier).toggle(agentKey);
     final p = DsTheme.of(context).p;
     final t = Theme.of(context).textTheme;
     final sub = !node.isMain;
@@ -159,10 +163,11 @@ class _AgentRow extends StatelessWidget {
       padding: EdgeInsets.only(left: sub ? DsSpace.x5 : 0, bottom: 2),
       child: Stack(children: [
         if (sub) Positioned(left: -DsSpace.x3, top: 0, bottom: 0, child: Container(width: 1, color: p.border)),
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Semantics(
           button: true,
-          selected: selected,
-          label: '$title $statusLabel, ${node.events} events',
+          expanded: open,
+          label: '$title $statusLabel, ${node.events} events. ${open ? 'Collapse' : 'Expand'}',
           child: InkWell(
             onTap: onTap,
             borderRadius: DsRadius.mdAll,
@@ -171,11 +176,12 @@ class _AgentRow extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: DsSpace.x3, vertical: DsSpace.x2),
               decoration: BoxDecoration(
                 borderRadius: DsRadius.mdAll,
-                color: selected ? p.accent.withValues(alpha: 0.10) : Colors.transparent,
-                border: Border.all(color: selected ? p.accent.withValues(alpha: 0.45) : Colors.transparent),
+                color: open ? p.accent.withValues(alpha: 0.06) : Colors.transparent,
+                border: Border.all(color: open ? p.accent.withValues(alpha: 0.35) : Colors.transparent),
               ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Wrap(spacing: DsSpace.x2, runSpacing: DsSpace.x1, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  Icon(open ? Icons.expand_more : Icons.chevron_right, size: 18, color: p.muted),
                   Icon(sub ? Icons.subdirectory_arrow_right : Icons.smart_toy_outlined, size: 16, color: sub ? p.violet : p.accent),
                   Text(title, style: t.titleSmall),
                   if (sub && node.agentId.isNotEmpty) Text(_short(node.agentId), style: TextStyle(fontFamily: DsFont.mono, fontSize: 11.5, color: p.faint)),
@@ -196,6 +202,8 @@ class _AgentRow extends StatelessWidget {
             ),
           ),
         ),
+        if (open) _AgentEvents(agentKey: agentKey),
+        ]),
       ]),
     );
   }
@@ -215,63 +223,36 @@ class _Legend extends StatelessWidget {
   }
 }
 
-/// One agent's own events, with the open one in full.
-class _AgentPanel extends ConsumerWidget {
-  const _AgentPanel({required this.agentKey, required this.node});
+/// One agent's own events inside its opened row, latest first. Clicking one opens its detail beside the list.
+class _AgentEvents extends ConsumerWidget {
+  const _AgentEvents({required this.agentKey});
   final AgentKey agentKey;
-  final AgentNode? node;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = DsTheme.of(context).p;
     final t = Theme.of(context).textTheme;
     final events = ref.watch(agentEventsProvider(agentKey));
-    final openId = ref.watch(selectedAgentEventProvider);
-    final n = node;
-    final title = n == null ? 'Agent' : (n.isMain ? 'Main agent' : (n.agentType.isEmpty ? 'Subagent' : n.agentType));
+    final openId = ref.watch(selectedAgentEventProvider)?.id;
 
-    return DsPanel(
-      padding: const EdgeInsets.all(DsSpace.x2),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Padding(
-          padding: const EdgeInsets.all(DsSpace.x2),
-          child: Row(children: [
-            Expanded(child: Text('$title · what it did', style: t.titleMedium)),
-            IconButton(tooltip: 'Close', icon: const Icon(Icons.close, size: 18), onPressed: () => ref.read(selectedAgentProvider.notifier).select(null)),
+    Widget note(Widget child) => Padding(padding: const EdgeInsets.fromLTRB(DsSpace.x5, DsSpace.x1, DsSpace.x2, DsSpace.x2), child: child);
+    return events.when(
+      loading: () => note(const SizedBox(height: 24, width: 24, child: CircularProgressIndicator(strokeWidth: 2))),
+      error: (e, _) => note(Text('Cannot load its events: $e', style: t.bodySmall?.copyWith(color: p.error))),
+      data: (c) {
+        final page = c.value;
+        if (page.items.isEmpty) return note(Text('This agent has no events on this day.', style: t.bodySmall));
+        return Padding(
+          padding: const EdgeInsets.only(left: DsSpace.x4, right: DsSpace.x1, bottom: DsSpace.x2),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (final e in page.items) Padding(padding: const EdgeInsets.only(top: 2), child: EventRow(event: e, selected: e.id == openId, onTap: () => ref.read(selectedAgentEventProvider.notifier).select(e))),
+            Padding(
+              padding: const EdgeInsets.all(DsSpace.x2),
+              child: Text(page.total > page.items.length ? 'Showing the latest ${page.items.length} of ${page.total}. Open the Day screen for the rest.' : '${page.total} events', textAlign: TextAlign.center, style: t.bodySmall),
+            ),
           ]),
-        ),
-        Expanded(
-          child: events.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, _) => DsNote(icon: Icons.error_outline, title: 'Cannot load its events', body: '$e'),
-            data: (c) {
-              final page = c.value;
-              if (page.items.isEmpty) return const DsNote(icon: Icons.inbox_outlined, title: 'No events', body: 'This agent has no events on this day.');
-              EventItem? open;
-              for (final e in page.items) {
-                if (e.id == openId) open = e;
-              }
-              final list = ListView.separated(
-                itemCount: page.items.length + 1,
-                separatorBuilder: (_, _) => const SizedBox(height: 2),
-                itemBuilder: (_, i) {
-                  if (i == page.items.length) {
-                    return Padding(padding: const EdgeInsets.all(DsSpace.x3), child: Text(page.total > page.items.length ? 'Showing the first ${page.items.length} of ${page.total}. Open the Day screen for the rest.' : '${page.total} events', textAlign: TextAlign.center, style: t.bodySmall));
-                  }
-                  final e = page.items[i];
-                  return EventRow(event: e, selected: e.id == openId, onTap: () => ref.read(selectedAgentEventProvider.notifier).select(e.id));
-                },
-              );
-              if (open == null) return list;
-              return Column(children: [
-                Expanded(flex: 3, child: list),
-                Divider(height: DsSpace.x3, color: p.border),
-                Expanded(flex: 2, child: SingleChildScrollView(child: Padding(padding: const EdgeInsets.all(DsSpace.x2), child: EventDetail(preview: open)))),
-              ]);
-            },
-          ),
-        ),
-      ]),
+        );
+      },
     );
   }
 }

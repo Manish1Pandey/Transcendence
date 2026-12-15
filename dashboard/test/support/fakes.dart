@@ -17,8 +17,8 @@ class FakeFeed extends LiveFeedNotifier {
 
 int _base = DateTime(2026, 12, 12, 10, 4, 12).millisecondsSinceEpoch;
 
-EventItem event(int id, {String actor = 'agent', String kind = 'tool_call', String name = '', String input = '', String output = '', bool? ok, int? ms, bool done = true, bool abandoned = false, int tin = 0, int tout = 0, String model = ''}) => EventItem(
-      id: id, uid: 'u$id', tsMs: _base + id * 2300, session: 'sess-1234567', actor: actor, kind: kind, name: name, project: 'demo', input: input, output: output,
+EventItem event(int id, {String actor = 'agent', String kind = 'tool_call', String name = '', String input = '', String output = '', bool? ok, int? ms, bool done = true, bool abandoned = false, int tin = 0, int tout = 0, String model = '', String session = 'sess-1234567'}) => EventItem(
+      id: id, uid: 'u$id', tsMs: _base + id * 2300, session: session, actor: actor, kind: kind, name: name, project: 'demo', input: input, output: output,
       ok: ok, ms: ms, tokensIn: tin, tokensOut: tout, tokensCache: 0, model: model, source: 'hook', done: done, abandoned: abandoned,
     );
 

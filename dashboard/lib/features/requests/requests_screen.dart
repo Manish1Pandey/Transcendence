@@ -69,12 +69,17 @@ class _Body extends ConsumerWidget {
     }
     final t = Theme.of(context).textTheme;
 
+    // The latest request is on top.
+    final latestFirst = [...requests]..sort((a, b) {
+        final c = b.tsMs.compareTo(a.tsMs);
+        return c != 0 ? c : b.id.compareTo(a.id);
+      });
     final list = ListView.separated(
-      itemCount: requests.length + 1,
+      itemCount: latestFirst.length + 1,
       separatorBuilder: (_, _) => const SizedBox(height: 2),
       itemBuilder: (_, i) {
         if (i == 0) return Padding(padding: const EdgeInsets.only(bottom: DsSpace.x2, left: DsSpace.x2), child: Text('${requests.length} ${requests.length == 1 ? 'request' : 'requests'}', style: t.bodySmall));
-        final r = requests[i - 1];
+        final r = latestFirst[i - 1];
         return _RequestTile(request: r, selected: r.id == selectedId, onTap: () => ref.read(selectedRequestProvider.notifier).select(r.id));
       },
     );

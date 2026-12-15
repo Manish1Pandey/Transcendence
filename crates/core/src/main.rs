@@ -23,6 +23,8 @@ mod security;
 mod serve;
 mod lang;
 mod mcp;
+mod network;
+mod pg;
 mod query;
 mod radar;
 mod rules;
@@ -246,7 +248,12 @@ fn event_cmds(cli: &Cli) -> Option<Result<()>> {
                     }
                     _ => None,
                 };
+                let t0 = std::time::Instant::now();
                 let r = ingest::hook(&conn, &red, &prof, event, &payload);
+                let _ = network::record(&conn, &red, &network::Rec { kind: "hook", method: event.clone(), path: format!("{}: {}", pn, ingest::get_s(&payload, &prof.payload.tool)),
+                    ms: t0.elapsed().as_millis() as i64, req_bytes: s.len() as i64, req_body: s.clone(), resp_body: out.clone().unwrap_or_default(),
+                    resp_bytes: out.as_ref().map(|o| o.len() as i64).unwrap_or(0), status: Some(if out.is_some() { 403 } else { 200 }),
+                    note: if out.is_some() { "guard blocked this call".into() } else { "recorded".into() }, ..Default::default() }, now());
                 if let Some(o) = out { println!("{o}"); }
                 r
             })();

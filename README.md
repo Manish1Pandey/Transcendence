@@ -34,6 +34,13 @@ On a 1,142-file Flutter codebase with 12 hand-written lookup tasks, the expected
 than the first 200 lines of grep output. These baselines are simulated, not live agent runs, and 12 tasks on one
 repository is a small sample. Run your own with `transcendence bench <tasks.toml>` (format: `bench/replica.toml`).
 
+On this repository itself (Rust and Dart, 146 files, 12 tasks in `crates/core/tests/bench/self.toml`, expectations written
+before running) the result is weaker: the expected file was in the top 5 for 8 of 12 (first for 4), with a median
+98% token saving against reading the top 5 files and 82% against grep. The misses are queries whose best file has
+generic function names while the dashboard has many symbols named after the same idea (for example `waste`), so
+name-based ranking prefers the Dart ones. Plain grep put the expected file in its top 5 for all 12. Treat the first
+figure as a best case.
+
 ## Install
 
 From a download (`transcendence-<version>-<os>-<arch>.tar.gz`):
@@ -71,6 +78,32 @@ dashboard, `--with-app` also builds the macOS app). It needs Rust, and Flutter f
 
 The token lives in `~/.transcendence/token` (owner-only). Pages load without it; every request for data
 needs it. The macOS app reads the token file itself.
+
+Every screen lists the latest first. Live and Day group each prompt with everything the agent did for it.
+Reasoning shows the thinking text when the agent stored it, and says so when it did not (Claude Code
+writes most thinking blocks empty).
+
+### Network
+
+The Network screen is a log of every call the engine received: each API request and response with headers and
+bodies, each WebSocket connection and frame, and each agent hook with its payload. It is stored exactly as sent,
+with nothing masked, so it holds your prompts, tool inputs and the access token. Keep `events.db` and the screen
+private. The log's own reads are not recorded. A body longer than 200,000 characters is cut and flagged.
+
+### Keeping it running (macOS)
+
+`serve` stops when the machine restarts. To start it at login, run it from a launch agent
+(`~/Library/LaunchAgents/com.transcendence.serve.plist`, `RunAtLoad` and `KeepAlive`), then
+`launchctl bootstrap gui/$(id -u) <that file>`.
+
+### PostgreSQL copy
+
+While `serve` runs, the core also copies the whole log (events, hook firings, network calls, config snapshots,
+removed-day markers) and every API answer it gives (table `mirror`) into a local PostgreSQL database named
+`transcendence`. SQLite stays the main store; the retention policy never deletes from PostgreSQL. Set
+`TRANSCENDENCE_PG` (or the first line of `~/.transcendence/postgres`) to a connection string to change it, or to
+`off`. The default applies only to the real event log, not to a database given with `--events-db`. Postgres cannot
+store NUL characters, so they are removed. `/api/health` reports the copy's state and row counts.
 
 ## Settings
 
@@ -111,6 +144,8 @@ cannot be derived. Token counts come from transcripts, so they are as fresh as t
 - Only one agent profile ships (Claude Code); other agents need a profile file (see `profiles/`).
 - Plugins run with your own rights; there is no sandbox. Read a plugin before you enable it.
 - Call links in dynamic languages are name-based and marked as such, never presented as exact.
+- Thinking text is missing for most reasoning blocks because the agent never writes it down.
+- The Network log and its PostgreSQL copy are unmasked and unbounded: nothing caps their size.
 - The packaged web dashboard running fully offline from the program has not been independently confirmed yet.
 
 ## Development

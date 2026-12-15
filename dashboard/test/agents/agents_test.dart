@@ -74,36 +74,63 @@ void main() {
     expect(find.textContaining('was not captured'), findsOneWidget);
   });
 
-  testWidgets('opening an agent lists only its own events', (t) async {
+  testWidgets('the most recently active session is on top, and subagents sit under their main agent, the latest started first', (t) async {
+    await openAgents(t, FakeCore(), FakeCore.busyDay);
+    double y(String text) => t.getTopLeft(find.text(text)).dy;
+    expect(y('docs-site'), lessThan(y('payments-app')), reason: 'docs-site was active later');
+    expect(t.getTopLeft(find.text('Main agent').last).dy, lessThan(y('tester')), reason: 'a main agent comes before its subagents');
+    final order = [y('tester'), y('subagent'), y('reviewer')];
+    expect(order[0], lessThan(order[1]));
+    expect(order[1], lessThan(order[2]), reason: 'tester started last, then the unnamed one, then the reviewer');
+  });
+
+  testWidgets('clicking an agent expands it in place with only its own events, latest first; clicking again closes it', (t) async {
     final core = FakeCore();
     final c = await openAgents(t, core, FakeCore.busyDay);
-    c.read(selectedAgentProvider.notifier).select(_sub);
+    expect(find.byType(EventRow), findsNothing, reason: 'closed until opened');
+    await t.tap(find.text('reviewer'));
     await settle(t);
     final q = core.requests.lastWhere((u) => u.path.endsWith('/events'));
     expect(q.queryParameters['session'], 'sess-abcdef');
     expect(q.queryParameters['actor'], 'subagent:a1b2c3d4e5');
-    expect(find.byType(EventRow), findsWidgets);
-    expect(find.textContaining('what it did'), findsOneWidget);
+    expect(q.queryParameters['order'], 'desc', reason: 'asks for the latest first');
+    expect(c.read(openAgentsProvider), {_sub});
+    final ids = [for (final r in t.widgetList<EventRow>(find.byType(EventRow))) r.event.id];
+    expect(ids, isNotEmpty);
+    expect(ids.first, greaterThan(ids.last), reason: 'latest on top');
+    await t.tap(find.text('reviewer'));
+    await settle(t);
+    expect(find.byType(EventRow), findsNothing);
+    expect(c.read(openAgentsProvider), isEmpty);
   });
 
-  testWidgets('selecting the same agent closes it; a new day closes it', (t) async {
+  testWidgets('several agents can be open at once, and clicking an event opens only that event\'s detail', (t) async {
     final c = await openAgents(t, FakeCore(), FakeCore.busyDay);
-    c.read(selectedAgentProvider.notifier).select(_main);
+    c.read(openAgentsProvider.notifier).toggle(_main);
+    c.read(openAgentsProvider.notifier).toggle(_sub);
     await settle(t);
-    expect(c.read(selectedAgentProvider), _main);
-    c.read(selectedAgentProvider.notifier).select(_main);
-    expect(c.read(selectedAgentProvider), isNull);
-    c.read(selectedAgentProvider.notifier).select(_main);
+    expect(c.read(openAgentsProvider), {_main, _sub});
+    await t.tap(find.byType(EventRow).first);
+    await settle(t);
+    expect(find.byType(EventDetail), findsOneWidget);
+    expect(find.text('Event detail'), findsOneWidget);
+  });
+
+  testWidgets('a new day closes every agent and the open event', (t) async {
+    final c = await openAgents(t, FakeCore(), FakeCore.busyDay);
+    c.read(openAgentsProvider.notifier).toggle(_main);
+    await settle(t);
     c.read(selectedDayProvider.notifier).select('2026-12-12');
     await settle(t);
-    expect(c.read(selectedAgentProvider), isNull);
+    expect(c.read(openAgentsProvider), isEmpty);
+    expect(c.read(selectedAgentEventProvider), isNull);
   });
 
   testWidgets('an agent with no events says so instead of an empty box', (t) async {
     final c = await openAgents(t, FakeCore(), FakeCore.busyDay);
-    c.read(selectedAgentProvider.notifier).select(const AgentKey(FakeCore.busyDay, 'sess-abcdef', 'subagent:q9r8s7t6u5'));
+    c.read(openAgentsProvider.notifier).toggle(const AgentKey(FakeCore.busyDay, 'sess-abcdef', 'subagent:q9r8s7t6u5'));
     await settle(t);
-    expect(find.text('No events'), findsOneWidget);
+    expect(find.text('This agent has no events on this day.'), findsOneWidget);
   });
 
   testWidgets('empty, removed and offline days are each said plainly', (t) async {
@@ -130,7 +157,7 @@ void main() {
     final name = light ? 'light' : 'dark';
     testWidgets('golden: agents $name', (t) async {
       final c = await openAgents(t, FakeCore(), FakeCore.busyDay, light: light);
-      c.read(selectedAgentProvider.notifier).select(_sub);
+      c.read(openAgentsProvider.notifier).toggle(_sub);
       await settle(t);
       await expectLater(find.byType(TranscendenceApp), matchesGoldenFile('goldens/agents_$name.png'));
     });

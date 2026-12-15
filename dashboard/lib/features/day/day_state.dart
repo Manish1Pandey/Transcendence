@@ -98,9 +98,15 @@ class DayFilterNotifier extends Notifier<DayFilter> {
 
 /// Identifies one filtered view of one day.
 class TimelineKey {
-  const TimelineKey(this.day, this.filter);
+  const TimelineKey(this.day, this.filter, {this.newestFirst = false, this.withText = false});
   final String day;
   final DayFilter filter;
+
+  /// The Day screen reads from the end of the day (latest first); other screens keep the order they had.
+  final bool newestFirst;
+
+  /// Only events that carry text.
+  final bool withText;
 
   DayEventsQuery get firstPage {
     final h = filter.hour;
@@ -111,13 +117,15 @@ class TimelineKey {
       kind: filter.kind,
       fromMs: h == null ? null : DateTime(d.year, d.month, d.day, h).millisecondsSinceEpoch,
       toMs: h == null ? null : DateTime(d.year, d.month, d.day, h + 1).millisecondsSinceEpoch,
+      newestFirst: newestFirst,
+      withText: withText,
     );
   }
 
   @override
-  bool operator ==(Object other) => other is TimelineKey && other.day == day && other.filter == filter;
+  bool operator ==(Object other) => other is TimelineKey && other.day == day && other.filter == filter && other.newestFirst == newestFirst && other.withText == withText;
   @override
-  int get hashCode => Object.hash(day, filter);
+  int get hashCode => Object.hash(day, filter, newestFirst, withText);
 }
 
 class Timeline {

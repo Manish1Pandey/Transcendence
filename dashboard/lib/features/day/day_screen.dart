@@ -13,6 +13,8 @@ import '../../data/api_client.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
 import '../events/event_view.dart';
+import '../events/prompt_group_tile.dart';
+import '../live/live_groups.dart';
 import 'calendar_heatmap.dart';
 import 'day_header.dart';
 import 'day_state.dart';
@@ -193,7 +195,7 @@ class _TimelineTab extends ConsumerWidget {
     final p = DsTheme.of(context).p;
     final t = Theme.of(context).textTheme;
     final filter = ref.watch(dayFilterProvider);
-    final key = TimelineKey(day, filter);
+    final key = TimelineKey(day, filter, newestFirst: true);
     final tl = ref.watch(timelineProvider(key));
     final selectedId = ref.watch(selectedDayEventProvider);
     final wide = MediaQuery.sizeOf(context).width >= 1100;
@@ -233,14 +235,21 @@ class _TimelineTab extends ConsumerWidget {
         for (final e in x.items) {
           if (e.id == selectedId) sel = e;
         }
+        // The latest comes first. Unfiltered, each prompt is a heading with its responses inside. A filter (role, kind or hour) removes
+        // the prompts or cuts across them, so a filtered timeline stays a flat list and says so.
+        final grouped = filter.isEmpty;
+        final groups = grouped ? groupByPrompt(x.items.reversed.toList()) : const <LiveGroup>[];
+        final overrides = ref.watch(dayGroupOverridesProvider);
+        final rows = grouped ? groups.length : x.items.length;
         final list = Column(children: [
+          if (!grouped) Padding(padding: const EdgeInsets.only(left: DsSpace.x3, top: DsSpace.x1), child: Align(alignment: Alignment.centerLeft, child: Text('Filtered: shown as a flat list. Clear the filters to group by prompt.', style: t.bodySmall?.copyWith(color: p.muted)))),
           Expanded(
             child: ListView.separated(
               padding: const EdgeInsets.all(DsSpace.x3),
-              itemCount: x.items.length + 1,
-              separatorBuilder: (_, _) => const SizedBox(height: 2),
+              itemCount: rows + 1,
+              separatorBuilder: (_, _) => SizedBox(height: grouped ? DsSpace.x2 : 2),
               itemBuilder: (_, i) {
-                if (i == x.items.length) {
+                if (i == rows) {
                   return Padding(
                     padding: const EdgeInsets.symmetric(vertical: DsSpace.x3),
                     child: Column(children: [
@@ -252,6 +261,18 @@ class _TimelineTab extends ConsumerWidget {
                           child: OutlinedButton(onPressed: x.loadingMore ? null : () => ref.read(timelineProvider(key).notifier).loadMore(), child: Text(x.loadingMore ? 'Loading…' : 'Load more')),
                         ),
                     ]),
+                  );
+                }
+                if (grouped) {
+                  final g = groups[i];
+                  final open = overrides[g.key] ?? false;
+                  return PromptGroupTile(
+                    group: g,
+                    open: open,
+                    selectedId: selectedId,
+                    earlierLabel: x.next != null ? 'Earlier request (its prompt is further back: load more)' : 'Earlier request (its prompt is not on this day)',
+                    onToggle: () => ref.read(dayGroupOverridesProvider.notifier).toggle(g.key, currentlyOpen: open),
+                    onSelect: (id) => ref.read(selectedDayEventProvider.notifier).select(id),
                   );
                 }
                 final e = x.items[i];

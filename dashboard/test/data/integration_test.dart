@@ -151,6 +151,19 @@ kind = "nonsense"
     expect(seen.length, total);
     expect(pages, (total / 2).ceil());
 
+    // Latest first: the same events walked from the end of the day, with the cursor going backwards.
+    final back = <int>[];
+    var qd = DayEventsQuery(day, limit: 2, newestFirst: true);
+    while (true) {
+      final page = (await repo.events(qd)).value;
+      back.addAll(page.items.map((e) => e.id));
+      if (page.next == null) break;
+      qd = qd.page(page.next!);
+    }
+    expect(back.length, total);
+    expect(back.toSet().length, total, reason: 'no repeats going backwards');
+    expect(back.reversed.toList(), (await repo.events(DayEventsQuery(day, limit: 5000))).value.items.map((e) => e.id).toList(), reason: 'newest-first is exactly the oldest-first list reversed');
+
     final hours = (await repo.hours(day)).value;
     expect(hours.length, 24);
     expect(hours.fold<int>(0, (a, h) => a + h.events), total);
@@ -411,6 +424,20 @@ kind = "nonsense"
     expect(p.projectDir, endsWith('.transcendence/plugins'));
     expect(p.trustFile, endsWith('.transcendence/plugins.toml'));
     await expectLater(repo.pluginPanel('nope', 'x'), throwsA(isA<ApiException>()));
+  });
+
+  test('network from the real core: earlier calls are in the log with bodies, newest first, headers as sent', () async {
+    final repo = Repository(ApiClient(settings, http.Client()), _Mem());
+    final today = '${DateTime.now().year.toString().padLeft(4, '0')}-${DateTime.now().month.toString().padLeft(2, '0')}-${DateTime.now().day.toString().padLeft(2, '0')}';
+    final p = (await repo.network(today)).value;
+    expect(p.items, isNotEmpty);
+    expect(p.items.first.id, greaterThan(p.items.last.id), reason: 'newest first');
+    final health = p.items.firstWhere((c) => c.path == '/api/health');
+    final d = (await repo.networkCall(health.id)).value;
+    expect(d.respBody, contains('"ok":true'));
+    expect(d.reqHeaders, contains('Bearer ${settings.token}'), reason: 'headers are stored as sent');
+    expect(p.items.any((c) => c.path.contains('network')), isFalse);
+    await expectLater(repo.networkCall(999999999), throwsA(isA<ApiException>()));
   });
 
   test('waste from the real core: the report parses, the limits come from the core, and every finding meets them', () async {

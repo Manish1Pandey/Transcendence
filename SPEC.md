@@ -113,3 +113,9 @@ Name Transcendence; all languages; open-core; Rust core + Flutter dashboard; eng
 
 ## 15. Status (2026-12-15)
 M1–M8 built and tested (18 languages, plugin SDK api 1, packaging scripts, benchmark: hit@5 12/12 on the replica repo). Renamed from CodeRadar to Transcendence on 2026-12-15 (an older `.coderadar` folder is still read). Open before public release: the real web bundle run offline from the core, a USPTO and domain check for the name, and `connect --apply` on a real agent.
+
+### 15.1 Added 2026-12-15
+- Prompt-grouped, latest-first Live/Day/Requests/Agents/Reasoning (events API: `order=desc`, `has_text=1`).
+- Network log: table `network` (kind http, ws, hook; headers and bodies as sent, cut at 200,000 characters), `GET /api/day/{d}/network`, `GET /api/network/{id}`, dashboard screen "Network". Reads of the log itself are not recorded. Stored unmasked by the owner's decision.
+- PostgreSQL copy (`crates/core/src/pg.rs`): all event tables plus table `mirror` (every GET answer, keyed by path and query without the token); SQLite remains primary; nothing is deleted from PostgreSQL by retention.
+- Open: no size cap on the network log; thinking text is absent for most reasoning blocks because the agent stores none.

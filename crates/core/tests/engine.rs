@@ -93,6 +93,37 @@ fn an_older_project_folder_keeps_working_and_new_projects_use_the_new_name() {
 }
 
 #[test]
+fn api_day_events_can_be_limited_to_those_with_text() {
+    use std::io::{Read, Write};
+    use std::net::TcpStream;
+    let h = home("h_hastext");
+    cr(&h, &["hook", "--profile", "claude-code", "UserPromptSubmit"], Some(r#"{"session_id":"t1","prompt":"has words"}"#));
+    cr(&h, &["hook", "--profile", "claude-code", "Stop"], Some(r#"{"session_id":"t1"}"#));
+    let day = chrono::Local::now().format("%Y-%m-%d").to_string();
+    let root = proj("api3", &[("a.py", "def f():\n    pass\n")]);
+    let port = 20000 + (std::process::id() % 1000) as u16;
+    let mut child = Command::new(env!("CARGO_BIN_EXE_transcendence")).env("HOME", &h)
+        .args(["--root", root.to_str().unwrap(), "--events-db", h.join("ev.db").to_str().unwrap(), "serve", "--port", &port.to_string()])
+        .stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().unwrap();
+    let tokfile = h.join(".transcendence/token");
+    for _ in 0..50 { if tokfile.exists() && TcpStream::connect(("127.0.0.1", port)).is_ok() { break; } std::thread::sleep(std::time::Duration::from_millis(100)); }
+    let token = fs::read_to_string(&tokfile).unwrap();
+    let get = |path: &str| -> serde_json::Value {
+        let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        write!(s, "GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nAuthorization: Bearer {}\r\nConnection: close\r\n\r\n", token.trim()).unwrap();
+        let mut o = String::new();
+        s.read_to_string(&mut o).unwrap();
+        serde_json::from_str(o.split("\r\n\r\n").nth(1).unwrap_or("").trim()).unwrap_or(serde_json::Value::Null)
+    };
+    let all = get(&format!("/api/day/{day}/events"));
+    let texty = get(&format!("/api/day/{day}/events?has_text=1"));
+    let _ = child.kill();
+    assert!(all["total"].as_i64().unwrap() >= 2, "{all}");
+    assert_eq!(texty["total"], 1, "only the prompt has text: {texty}");
+    assert_eq!(texty["items"][0]["input"], "has words");
+}
+
+#[test]
 fn build_dirs_ignored_and_incremental() {
     let d = proj("inc", &[("a.py", "def f():\n    pass\n"), ("build/x.py", "def junk():\n    pass\n")]);
     let first = run(&d, &["analyze"]);
@@ -530,6 +561,9 @@ fn api_day_events_page_filter_and_hours() {
     let p1 = get(&format!("/api/day/{day}/events?limit=3"));
     let p2 = get(&format!("/api/day/{day}/events?limit=3&after_ts={}&after_id={}", p1["next"]["ts_ms"], p1["next"]["id"]));
     let p3 = get(&format!("/api/day/{day}/events?limit=3&after_ts={}&after_id={}", p2["next"]["ts_ms"], p2["next"]["id"]));
+    let d1 = get(&format!("/api/day/{day}/events?limit=3&order=desc"));
+    let d2 = get(&format!("/api/day/{day}/events?limit=3&order=desc&after_ts={}&after_id={}", d1["next"]["ts_ms"], d1["next"]["id"]));
+    let d3 = get(&format!("/api/day/{day}/events?limit=3&order=desc&after_ts={}&after_id={}", d2["next"]["ts_ms"], d2["next"]["id"]));
     let sess = get(&format!("/api/day/{day}/events?session=s1"));
     let none = get(&format!("/api/day/{day}/events?actor=subagent"));
     let hours = get(&format!("/api/day/{day}/hours"));
@@ -552,6 +586,15 @@ fn api_day_events_page_filter_and_hours() {
     assert_eq!(ids.len(), 7);
     assert_eq!(ids.iter().collect::<std::collections::BTreeSet<_>>().len(), 7, "no repeats across pages: {ids:?}");
     assert!(ids.windows(2).all(|w| w[0] < w[1]), "stable order");
+    // Newest first: the same seven events, latest first, no repeats, and the cursor walks backwards.
+    let dids: Vec<i64> = [&d1, &d2, &d3].iter().flat_map(|p| p["items"].as_array().unwrap().iter().map(|e| e["id"].as_i64().unwrap())).collect();
+    assert_eq!(dids.len(), 7, "{dids:?}");
+    assert!(dids.windows(2).all(|w| w[0] > w[1]), "latest first across pages: {dids:?}");
+    let mut asc = dids.clone();
+    asc.reverse();
+    assert_eq!(asc, ids, "same events as the oldest-first walk");
+    assert_eq!(d1["items"].as_array().unwrap().len(), 3);
+    assert!(d3["next"].is_null(), "last page has no cursor");
     assert_eq!(sess["total"], 4);
     assert_eq!(none["total"], 0);
     let hs = hours["items"].as_array().unwrap();
@@ -2076,4 +2119,85 @@ fn the_example_plugins_validate_and_do_what_they_say() {
     let mut rows: Vec<(String, String, String)> = t["rows"].as_array().unwrap().iter().map(|r| (r[0].as_str().unwrap().into(), r[1].as_str().unwrap().into(), r[2].as_str().unwrap().into())).collect();
     rows.sort();
     assert_eq!(rows, [("python".to_string(), "2".to_string(), "6".to_string()), ("rust".to_string(), "1".to_string(), "1".to_string())], "{t}");
+}
+
+#[test]
+fn network_log_keeps_calls_with_bodies_unmasked() {
+    let h = home("h_network");
+    cr(&h, &["hook", "--profile", "claude-code", "UserPromptSubmit"], Some(r#"{"session_id":"n1","prompt":"hello net"}"#));
+    let day = chrono::Local::now().format("%Y-%m-%d").to_string();
+    let port = 21000 + (std::process::id() % 1000) as u16;
+    let out = serve_fetch(&h, port, &["/api/health".to_string(), "/api/nothing".to_string(), format!("/api/day/{day}/events"),
+        format!("/api/day/{day}/network"), "/api/network/1".to_string(), format!("/api/day/{day}/network?kind=hook"), format!("/api/day/{day}/network?failed=1")]);
+    let all = &out[3];
+    let items = all["items"].as_array().unwrap();
+    assert!(items.iter().any(|i| i["kind"] == "hook" && i["method"] == "UserPromptSubmit"), "{all}");
+    assert!(items.iter().any(|i| i["kind"] == "http" && i["path"] == "/api/health" && i["status"] == 200), "{all}");
+    assert!(items.iter().any(|i| i["path"] == "/api/nothing" && i["status"] == 404), "{all}");
+    assert!(!items.iter().any(|i| i["path"].as_str().unwrap().contains("network")), "the log's own reads are not recorded");
+    assert!(items[0]["id"].as_i64() > items[items.len() - 1]["id"].as_i64(), "latest first");
+    assert_eq!(out[4]["kind"], "hook");
+    assert!(out[4]["req_body"].as_str().unwrap().contains("hello net"), "{}", out[4]);
+    let hooks = out[5]["items"].as_array().unwrap();
+    assert!(!hooks.is_empty() && hooks.iter().all(|i| i["kind"] == "hook"));
+    assert!(out[6]["items"].as_array().unwrap().iter().all(|i| i["status"].as_i64().unwrap() >= 400));
+}
+
+#[test]
+fn postgres_holds_a_full_copy_of_the_log_and_the_api_answers() {
+    use postgres::{Client, NoTls};
+    let user = std::env::var("USER").unwrap();
+    let db = format!("tr_test_{}", std::process::id());
+    let mut admin = Client::connect(&format!("host=localhost user={user} dbname=postgres"), NoTls).expect("a local PostgreSQL is needed for this test");
+    admin.batch_execute(&format!("DROP DATABASE IF EXISTS {db}")).unwrap();
+    admin.batch_execute(&format!("CREATE DATABASE {db}")).unwrap();
+    let h = home("h_pg");
+    cr(&h, &["hook", "--profile", "claude-code", "UserPromptSubmit"], Some(r#"{"session_id":"p1","prompt":"into postgres"}"#));
+    cr(&h, &["hook", "--profile", "claude-code", "PreToolUse"], Some(r#"{"session_id":"p1","tool_name":"Bash","tool_use_id":"t1","tool_input":{"command":"ls"}}"#));
+    let day = chrono::Local::now().format("%Y-%m-%d").to_string();
+    let root = proj("pgsrv", &[("a.py", "def f():\n    pass\n")]);
+    let port = 22000 + (std::process::id() % 1000) as u16;
+    let mut child = Command::new(env!("CARGO_BIN_EXE_transcendence")).env("HOME", &h).env("TRANSCENDENCE_PG", format!("host=localhost user={user} dbname={db}"))
+        .args(["--root", root.to_str().unwrap(), "--events-db", h.join("ev.db").to_str().unwrap(), "serve", "--port", &port.to_string()])
+        .stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().unwrap();
+    let tokfile = h.join(".transcendence/token");
+    use std::io::{Read, Write};
+    for _ in 0..50 { if tokfile.exists() && std::net::TcpStream::connect(("127.0.0.1", port)).is_ok() { break; } std::thread::sleep(std::time::Duration::from_millis(100)); }
+    let token = fs::read_to_string(&tokfile).unwrap();
+    let get = |path: &str| -> String {
+        let mut s = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+        write!(s, "GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nAuthorization: Bearer {}\r\nConnection: close\r\n\r\n", token.trim()).unwrap();
+        let mut o = String::new();
+        s.read_to_string(&mut o).unwrap();
+        o.split("\r\n\r\n").nth(1).unwrap_or("").to_string()
+    };
+    let answer = get(&format!("/api/day/{day}/events?limit=50"));
+    let mut pg = Client::connect(&format!("host=localhost user={user} dbname={db}"), NoTls).unwrap();
+    let lite = rusqlite::Connection::open(h.join("ev.db")).unwrap();
+    let want: i64 = lite.query_row("SELECT COUNT(*) FROM events", [], |r| r.get(0)).unwrap();
+    let mut got = 0i64;
+    for _ in 0..50 { got = pg.query_one("SELECT COUNT(*) FROM events", &[]).unwrap().get(0); if got == want && want > 0 { break; } std::thread::sleep(std::time::Duration::from_millis(200)); }
+    assert_eq!(got, want, "every event is in PostgreSQL");
+    // A late change (the tool call finishing) reaches PostgreSQL too.
+    cr(&h, &["hook", "--profile", "claude-code", "PostToolUse"], Some(r#"{"session_id":"p1","tool_name":"Bash","tool_use_id":"t1","tool_response":{"stdout":"done"}}"#));
+    for _ in 0..50 {
+        let open: i64 = pg.query_one("SELECT COUNT(*) FROM events WHERE done=0", &[]).unwrap().get(0);
+        let lopen: i64 = lite.query_row("SELECT COUNT(*) FROM events WHERE done=0", [], |r| r.get(0)).unwrap();
+        if open == lopen { break; }
+        std::thread::sleep(std::time::Duration::from_millis(200));
+    }
+    let a: i64 = pg.query_one("SELECT COUNT(*) FROM events WHERE done=0", &[]).unwrap().get(0);
+    let b: i64 = lite.query_row("SELECT COUNT(*) FROM events WHERE done=0", [], |r| r.get(0)).unwrap();
+    assert_eq!(a, b, "open tool calls agree");
+    let text: String = pg.query_one("SELECT input FROM events WHERE kind='prompt'", &[]).unwrap().get(0);
+    assert_eq!(text, "into postgres");
+    let mut mirrored = 0i64;
+    for _ in 0..50 { mirrored = pg.query_one("SELECT COUNT(*) FROM mirror WHERE key LIKE '/api/day/%'", &[]).unwrap().get(0); if mirrored > 0 { break; } std::thread::sleep(std::time::Duration::from_millis(200)); }
+    assert_eq!(mirrored, 1, "the answer the server gave is kept");
+    let kept: String = pg.query_one("SELECT json FROM mirror WHERE key LIKE '/api/day/%'", &[]).unwrap().get(0);
+    assert_eq!(kept.trim(), answer.trim(), "kept byte for byte");
+    assert!(get("/api/health").contains("\"postgres\""), "health reports PostgreSQL");
+    let _ = child.kill();
+    drop(pg);
+    admin.batch_execute(&format!("DROP DATABASE {db}")).unwrap();
 }

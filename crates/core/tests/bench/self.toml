@@ -1,0 +1,49 @@
+# Benchmark on this repository itself (Rust + Dart). Expectations were written from the code, before running.
+[[task]]
+name = "budget guard"
+query = "where is the budget guard decided before a tool call"
+expect = ["src/budget.rs"]
+[[task]]
+name = "redaction"
+query = "redact secrets and card numbers from event text"
+expect = ["src/events.rs"]
+[[task]]
+name = "websocket feed"
+query = "websocket live feed pushes new events to the dashboard"
+expect = ["src/serve.rs"]
+[[task]]
+name = "postgres copy"
+query = "copy events into postgres"
+expect = ["src/pg.rs"]
+[[task]]
+name = "c declarator names"
+query = "name c functions through the declarator chain"
+expect = ["src/analyze.rs"]
+[[task]]
+name = "group by prompt"
+query = "group live events under the prompt that started them"
+expect = ["live_groups.dart"]
+[[task]]
+name = "hive mirror"
+query = "offline mirror hive stores api answers"
+expect = ["mirror.dart"]
+[[task]]
+name = "waste"
+query = "waste detection repeated reads of the same file"
+expect = ["src/waste.rs"]
+[[task]]
+name = "connect hooks"
+query = "install hooks into the agent settings with a backup"
+expect = ["src/connect.rs"]
+[[task]]
+name = "plugin sdk"
+query = "plugin hash pinned trust scrubbed environment"
+expect = ["src/plugins.rs"]
+[[task]]
+name = "network screen"
+query = "network screen call detail with headers and bodies"
+expect = ["network_screen.dart"]
+[[task]]
+name = "generate docs"
+query = "generate SRS FRD DFD documents"
+expect = ["src/docs.rs"]

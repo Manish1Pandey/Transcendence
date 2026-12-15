@@ -7,6 +7,8 @@ import '../../core/ui/ds_panel.dart';
 import '../../data/live_feed.dart';
 import '../../data/models.dart';
 import '../events/event_view.dart';
+import '../events/prompt_group_tile.dart';
+import 'live_groups.dart';
 
 /// Id of the event whose detail is open (null: none).
 final selectedEventProvider = NotifierProvider<SelectedEvent, int?>(SelectedEvent.new);
@@ -17,7 +19,7 @@ class SelectedEvent extends Notifier<int?> {
   void select(int? id) => state = state == id ? null : id;
 }
 
-/// Everything that happens, as it happens, newest first.
+/// Everything that happens, as it happens: each prompt is a heading, and what the agent did for it sits inside.
 class LiveScreen extends ConsumerWidget {
   const LiveScreen({super.key});
 
@@ -25,22 +27,30 @@ class LiveScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final feed = ref.watch(liveFeedProvider);
     final selectedId = ref.watch(selectedEventProvider);
-    final newestFirst = feed.events.reversed.toList(growable: false);
+    final groups = groupByPrompt(feed.events);
+    final overrides = ref.watch(liveGroupOverridesProvider);
     EventItem? selected;
-    for (final e in newestFirst) {
+    for (final e in feed.events) {
       if (e.id == selectedId) selected = e;
     }
     final wide = MediaQuery.sizeOf(context).width >= 1000;
 
-    final list = newestFirst.isEmpty
+    final list = groups.isEmpty
         ? _Empty(status: feed.status)
         : ListView.separated(
             padding: const EdgeInsets.all(DsSpace.x3),
-            itemCount: newestFirst.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 2),
+            itemCount: groups.length,
+            separatorBuilder: (_, _) => const SizedBox(height: DsSpace.x2),
             itemBuilder: (_, i) {
-              final e = newestFirst[i];
-              return EventRow(event: e, selected: e.id == selectedId, onTap: () => ref.read(selectedEventProvider.notifier).select(e.id));
+              final g = groups[i];
+              final open = overrides[g.key] ?? (i == 0);
+              return PromptGroupTile(
+                group: g,
+                open: open,
+                selectedId: selectedId,
+                onToggle: () => ref.read(liveGroupOverridesProvider.notifier).toggle(g.key, currentlyOpen: open),
+                onSelect: (id) => ref.read(selectedEventProvider.notifier).select(id),
+              );
             },
           );
 

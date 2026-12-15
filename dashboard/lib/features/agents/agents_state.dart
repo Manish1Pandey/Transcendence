@@ -16,34 +16,34 @@ class AgentKey {
   int get hashCode => Object.hash(day, session, actor);
 }
 
-/// The agent whose events are open. A new day starts with none open.
-final selectedAgentProvider = NotifierProvider<SelectedAgent, AgentKey?>(SelectedAgent.new);
+/// The agents the reader has opened. A new day starts with none open.
+final openAgentsProvider = NotifierProvider<OpenAgents, Set<AgentKey>>(OpenAgents.new);
 
-class SelectedAgent extends Notifier<AgentKey?> {
+class OpenAgents extends Notifier<Set<AgentKey>> {
   @override
-  AgentKey? build() {
+  Set<AgentKey> build() {
+    ref.watch(selectedDayProvider);
+    return const {};
+  }
+
+  void toggle(AgentKey k) => state = state.contains(k) ? ({...state}..remove(k)) : {...state, k};
+}
+
+/// The event whose detail is open (from any opened agent). A new day starts with none.
+final selectedAgentEventProvider = NotifierProvider<SelectedAgentEvent, EventItem?>(SelectedAgentEvent.new);
+
+class SelectedAgentEvent extends Notifier<EventItem?> {
+  @override
+  EventItem? build() {
     ref.watch(selectedDayProvider);
     return null;
   }
 
-  void select(AgentKey? k) => state = state == k ? null : k;
+  void select(EventItem? e) => state = (e == null || state?.id == e.id) ? null : e;
 }
 
-/// The event inside that agent's list whose detail is open.
-final selectedAgentEventProvider = NotifierProvider<SelectedAgentEvent, int?>(SelectedAgentEvent.new);
-
-class SelectedAgentEvent extends Notifier<int?> {
-  @override
-  int? build() {
-    ref.watch(selectedAgentProvider);
-    return null;
-  }
-
-  void select(int? id) => state = state == id ? null : id;
-}
-
-/// The first page (200) of one agent's events that day.
+/// The latest page (200) of one agent's events that day, latest first.
 final agentEventsProvider = FutureProvider.autoDispose.family<Cached<EventPage>, AgentKey>(
-  (ref, k) async => (await ref.watch(repositoryProvider.future)).events(DayEventsQuery(k.day, session: k.session, actor: k.actor)),
+  (ref, k) async => (await ref.watch(repositoryProvider.future)).events(DayEventsQuery(k.day, session: k.session, actor: k.actor, newestFirst: true)),
   retry: noRetry,
 );

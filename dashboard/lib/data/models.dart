@@ -1810,3 +1810,46 @@ class PluginTable {
   final int rowsTotal;
   final String? note;
 }
+
+
+/// One call in the network log (a list row: no headers or bodies).
+class NetCall {
+  const NetCall({required this.id, required this.tsMs, required this.kind, required this.method, required this.path, required this.query, required this.status, required this.ms, required this.reqBytes, required this.respBytes, required this.conn, required this.truncated, required this.note});
+  factory NetCall.fromJson(Map<String, dynamic> j) => NetCall(
+        id: _i(j['id']),
+        tsMs: _i(j['ts_ms']),
+        kind: _s(j['kind']),
+        method: _s(j['method']),
+        path: _s(j['path']),
+        query: _s(j['query']),
+        status: j['status'] == null ? null : _i(j['status']),
+        ms: _i(j['ms']),
+        reqBytes: _i(j['req_bytes']),
+        respBytes: _i(j['resp_bytes']),
+        conn: _s(j['conn']),
+        truncated: _i(j['truncated']) != 0,
+        note: _s(j['note']),
+      );
+  final int id, tsMs, ms, reqBytes, respBytes;
+  final String kind, method, path, query, conn, note;
+  final int? status;
+  final bool truncated;
+  bool get failed => (status ?? 0) >= 400;
+}
+
+class NetPage {
+  const NetPage({required this.items, required this.total});
+  factory NetPage.fromJson(Map<String, dynamic> j) => NetPage(items: [for (final x in (j['items'] as List? ?? const [])) NetCall.fromJson(x as Map<String, dynamic>)], total: _i(j['total']));
+  final List<NetCall> items;
+
+  /// Every call recorded that day, before any filter.
+  final int total;
+}
+
+/// One call with its headers and bodies (credentials already masked by the core).
+class NetDetail {
+  const NetDetail({required this.call, required this.reqHeaders, required this.respHeaders, required this.reqBody, required this.respBody});
+  factory NetDetail.fromJson(Map<String, dynamic> j) => NetDetail(call: NetCall.fromJson(j), reqHeaders: _s(j['req_headers']), respHeaders: _s(j['resp_headers']), reqBody: _s(j['req_body']), respBody: _s(j['resp_body']));
+  final NetCall call;
+  final String reqHeaders, respHeaders, reqBody, respBody;
+}

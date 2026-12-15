@@ -50,11 +50,12 @@ void main() {
 
   final live = FeedState(status: FeedStatus.live, events: sampleEvents(), lastId: 10);
 
-  testWidgets('live feed lists events newest first with honest reasoning marker', (t) async {
+  testWidgets('live feed shows the prompt as a heading with its nine responses inside, latest on top', (t) async {
     await open(t, overrides: [...feedOverrides(live), ...running(const [])]);
-    expect(find.byType(EventRow), findsNWidgets(10));
-    final first = t.widget<EventRow>(find.byType(EventRow).first);
-    expect(first.event.id, 10);
+    expect(find.text('Fix the failing payment test and explain what was wrong'), findsOneWidget);
+    expect(find.byType(EventRow), findsNWidgets(9), reason: 'the prompt is the heading, not a row');
+    expect(t.widget<EventRow>(find.byType(EventRow).first).event.id, 10);
+    expect(t.widget<EventRow>(find.byType(EventRow).last).event.id, 2);
     expect(find.text(reasoningNotStored), findsOneWidget);
     expect(find.text('Live'), findsWidgets);
   });

@@ -16,17 +16,23 @@ class Cached<T> {
 
 /// Which slice of a day to read. `actor` is a prefix (`subagent` matches every subagent); the hour range is local time.
 class DayEventsQuery {
-  const DayEventsQuery(this.day, {this.session, this.kind, this.actor, this.fromMs, this.toMs, this.after, this.limit = 200});
+  const DayEventsQuery(this.day, {this.session, this.kind, this.actor, this.fromMs, this.toMs, this.after, this.newestFirst = false, this.withText = false, this.limit = 200});
   final String day;
   final String? session, kind, actor;
   final int? fromMs, toMs;
   final EventCursor? after;
+
+  /// Latest events first; the cursor then continues further back in the day.
+  final bool newestFirst;
+
+  /// Only events that carry text (the reasoning blocks whose text was stored).
+  final bool withText;
   final int limit;
 
   /// The same slice, one page later.
-  DayEventsQuery page(EventCursor c) => DayEventsQuery(day, session: session, kind: kind, actor: actor, fromMs: fromMs, toMs: toMs, after: c, limit: limit);
+  DayEventsQuery page(EventCursor c) => DayEventsQuery(day, session: session, kind: kind, actor: actor, fromMs: fromMs, toMs: toMs, after: c, newestFirst: newestFirst, withText: withText, limit: limit);
 
-  String get key => 'events:$day:${session ?? '*'}:${kind ?? '*'}:${actor ?? '*'}:${fromMs ?? ''}-${toMs ?? ''}:${after == null ? '' : '${after!.tsMs}.${after!.id}'}:$limit';
+  String get key => 'events:$day:${newestFirst ? 'desc' : 'asc'}${withText ? ':text' : ''}:${session ?? '*'}:${kind ?? '*'}:${actor ?? '*'}:${fromMs ?? ''}-${toMs ?? ''}:${after == null ? '' : '${after!.tsMs}.${after!.id}'}:$limit';
 
   @override
   bool operator ==(Object other) => other is DayEventsQuery && other.key == key;
@@ -59,8 +65,11 @@ class Repository {
   Future<Cached<DaySummary>> day(String d) => _cached('day:$d', () => client.day(d), DaySummary.fromJson);
   Future<Cached<EventPage>> events(DayEventsQuery q) => _cached(
       q.key,
-      () => client.dayEvents(q.day, session: q.session, kind: q.kind, actor: q.actor, fromMs: q.fromMs, toMs: q.toMs, afterTs: q.after?.tsMs, afterId: q.after?.id, limit: q.limit),
+      () => client.dayEvents(q.day, session: q.session, kind: q.kind, actor: q.actor, fromMs: q.fromMs, toMs: q.toMs, afterTs: q.after?.tsMs, afterId: q.after?.id, newestFirst: q.newestFirst, withText: q.withText, limit: q.limit),
       EventPage.fromJson);
+  Future<Cached<NetPage>> network(String d, {String? kind, String? q, bool failed = false, int limit = 300}) =>
+      _cached('network:$d:${kind ?? '*'}:${q ?? ''}:${failed ? 'f' : 'a'}:$limit', () => client.dayNetwork(d, kind: kind, q: q, failed: failed, limit: limit), NetPage.fromJson);
+  Future<Cached<NetDetail>> networkCall(int id) => _cached('network:$id', () => client.networkCall(id), NetDetail.fromJson);
   Future<Cached<EventFull>> event(int id) => _cached('event:$id', () => client.event(id), EventFull.fromJson);
   Future<Cached<List<HourBucket>>> hours(String d) => _cached('hours:$d', () => client.dayHours(d), parseHours);
   Future<Cached<DaySecurity>> daySecurity(String d) => _cached('security:$d', () => client.daySecurity(d), DaySecurity.fromJson);

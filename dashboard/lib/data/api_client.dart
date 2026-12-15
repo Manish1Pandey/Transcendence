@@ -80,7 +80,7 @@ class ApiClient {
   Future<Map<String, dynamic>> health() => _get('/api/health');
   Future<Map<String, dynamic>> calendar() => _get('/api/calendar');
   Future<Map<String, dynamic>> day(String d) => _get('/api/day/${_day(d)}');
-  Future<Map<String, dynamic>> dayEvents(String d, {String? session, String? kind, String? actor, int? fromMs, int? toMs, int? afterTs, int? afterId, int limit = 500}) =>
+  Future<Map<String, dynamic>> dayEvents(String d, {String? session, String? kind, String? actor, int? fromMs, int? toMs, int? afterTs, int? afterId, bool newestFirst = false, bool withText = false, int limit = 500}) =>
       _get('/api/day/${_day(d)}/events', {
         'session': ?session,
         'kind': ?kind,
@@ -88,8 +88,13 @@ class ApiClient {
         if (fromMs != null) 'from_ms': '$fromMs',
         if (toMs != null) 'to_ms': '$toMs',
         if (afterTs != null && afterId != null) ...{'after_ts': '$afterTs', 'after_id': '$afterId'},
+        if (newestFirst) 'order': 'desc',
+        if (withText) 'has_text': '1',
         'limit': '$limit',
       });
+  Future<Map<String, dynamic>> dayNetwork(String d, {String? kind, String? q, bool failed = false, int limit = 300}) =>
+      _get('/api/day/${_day(d)}/network', {'kind': ?kind, if (q != null && q.isNotEmpty) 'q': q, if (failed) 'failed': '1', 'order': 'desc', 'limit': '$limit'});
+  Future<Map<String, dynamic>> networkCall(int id) => _get('/api/network/$id');
   Future<Map<String, dynamic>> event(int id) => _get('/api/event/$id');
   Future<Map<String, dynamic>> dayHours(String d) => _get('/api/day/${_day(d)}/hours');
   Future<Map<String, dynamic>> dayRequests(String d) => _get('/api/day/${_day(d)}/requests');

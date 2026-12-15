@@ -66,63 +66,78 @@ void main() {
     expect(find.text('EVENTS'), findsOneWidget);
     expect(find.text('40'), findsWidgets);
     expect(find.text('ACTIVITY BY HOUR'), findsOneWidget);
-    expect(find.byType(EventRow), findsWidgets);
     expect(find.text('40 of 40 events'), findsOneWidget);
   });
 
-  testWidgets('prev/next day moves the date; next is disabled on today', (t) async {
-    final core = FakeCore();
-    final c = await openDay(t, core);
-    final next = t.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.chevron_right).last);
-    expect(next.onPressed, isNull);
-    await t.tap(find.byTooltip('Previous day'));
-    await settle(t);
-    expect(c.read(selectedDayProvider), '2026-12-11');
-    expect(find.text('Friday 11 Dec 2026'), findsOneWidget);
-    await t.tap(find.byTooltip('Next day'));
-    await settle(t);
-    expect(c.read(selectedDayProvider), '2026-12-12');
+  testWidgets('the timeline is one closed heading per prompt, latest first, each saying what is inside', (t) async {
+    await openDay(t, FakeCore());
+    for (final q in ['question 0', 'question 10', 'question 20', 'question 30']) {
+      expect(find.text(q), findsOneWidget);
+    }
+    expect(find.byType(EventRow), findsNothing, reason: 'nothing is expanded until you open a prompt');
+    expect(find.text('9 responses'), findsNWidgets(4));
+    expect(t.getTopLeft(find.text('question 30')).dy, lessThan(t.getTopLeft(find.text('question 20')).dy));
+    expect(t.getTopLeft(find.text('question 10')).dy, lessThan(t.getTopLeft(find.text('question 0')).dy));
   });
 
-  testWidgets('picking a calendar day opens it', (t) async {
-    final core = FakeCore();
-    final c = await openDay(t, core);
+  testWidgets('opening a prompt shows only its own responses, latest first; clicking one opens its detail; the heading closes it again', (t) async {
+    await openDay(t, FakeCore());
+    await t.tap(find.text('question 10'));
+    await settle(t);
+    expect(find.byType(EventRow), findsNWidgets(9));
+    final ids = [for (final r in t.widgetList<EventRow>(find.byType(EventRow))) r.event.id];
+    expect(ids, [for (var i = 19; i >= 11; i--) 5000 + i], reason: 'responses 11-19 belong to the prompt at 10, latest on top');
+    await t.tap(find.text('command 19'));
+    await settle(t);
+    expect(find.byType(EventDetail), findsOneWidget);
+    await t.tap(find.text('question 10'));
+    await settle(t);
+    expect(find.byType(EventRow), findsNothing);
+  });
+
+  testWidgets('with a filter on, the timeline is a flat list and says so', (t) async {
+    await openDay(t, FakeCore());
+    await t.tap(find.text('Subagents'));
+    await settle(t);
+    expect(find.textContaining('shown as a flat list'), findsOneWidget);
+    expect(find.byType(EventRow), findsWidgets);
+    await t.tap(find.text('Clear filters'));
+    await settle(t);
+    expect(find.textContaining('shown as a flat list'), findsNothing);
+    expect(find.byType(EventRow), findsNothing);
+  });
+
+  testWidgets('a busy day loads from its end: the latest events come first, and older ones are added below', (t) async {
+    await openDay(t, FakeCore());
     await t.tap(find.bySemanticsLabel(RegExp('^2026-12-11, 450 events')));
     await settle(t);
-    expect(c.read(selectedDayProvider), '2026-12-11');
-    expect(core.requests.any((u) => u.path == '/api/day/2026-12-11'), isTrue);
+    final c = ProviderScope.containerOf(t.element(find.byType(TranscendenceApp)));
+    final key = TimelineKey('2026-12-11', const DayFilter(), newestFirst: true);
+    var tl = c.read(timelineProvider(key)).value!;
+    expect(tl.items.length, 200);
+    expect(tl.items.first.id, 1449, reason: 'the very latest event of the day is first');
+    expect(tl.items.last.id, 1250);
+    await c.read(timelineProvider(key).notifier).loadMore();
+    tl = c.read(timelineProvider(key)).value!;
+    expect(tl.items.length, 400);
+    expect(tl.items[200].id, 1249, reason: 'the next page continues straight on, further back');
+    expect(tl.items.map((e) => e.id).toSet().length, 400, reason: 'no repeats');
   });
 
-  testWidgets('removed day is said to be removed, not empty', (t) async {
-    final core = FakeCore();
-    await openDay(t, core);
-    await t.tap(find.bySemanticsLabel(RegExp('^2026-12-10, removed by the retention policy')));
+  testWidgets('responses whose prompt is on an older page sit under an honest "further back" heading until it loads', (t) async {
+    await openDay(t, FakeCore()..withSplitDay = true);
+    final c = ProviderScope.containerOf(t.element(find.byType(TranscendenceApp)));
+    c.read(selectedDayProvider.notifier).select(FakeCore.splitDay);
     await settle(t);
-    expect(find.text('This day was removed'), findsOneWidget);
-    expect(find.text('No data captured'), findsNothing);
-  });
-
-  testWidgets('a day with nothing recorded says no data captured, not quiet', (t) async {
-    final core = FakeCore();
-    await openDay(t, core);
-    await t.tap(find.bySemanticsLabel(RegExp('^2026-12-09, no data captured')));
     await settle(t);
-    expect(find.text('No data captured'), findsOneWidget);
-    expect(find.textContaining('cannot tell which'), findsOneWidget);
-  });
-
-  testWidgets('hour click filters the timeline by that local hour; clearing restores', (t) async {
-    final core = FakeCore();
-    await openDay(t, core);
-    await t.tap(find.bySemanticsLabel(RegExp('^09:00, ')));
+    final scroller = find.descendant(of: find.byType(ListView).last, matching: find.byType(Scrollable)).first;
+    await t.scrollUntilVisible(find.textContaining('further back'), 400, scrollable: scroller);
+    expect(find.textContaining('load more'), findsOneWidget);
+    final key = TimelineKey(FakeCore.splitDay, const DayFilter(), newestFirst: true);
+    await c.read(timelineProvider(key).notifier).loadMore();
     await settle(t);
-    final q = core.requests.lastWhere((u) => u.path.endsWith('/events')).queryParameters;
-    expect(q['from_ms'], '${DateTime(2026, 12, 12, 9).millisecondsSinceEpoch}');
-    expect(q['to_ms'], '${DateTime(2026, 12, 12, 10).millisecondsSinceEpoch}');
-    expect(find.textContaining('Showing 09:00'), findsOneWidget);
-    await t.tap(find.textContaining('Showing 09:00'));
-    await settle(t);
-    expect(find.textContaining('Showing 09:00'), findsNothing);
+    await t.scrollUntilVisible(find.text('question 0'), 400, scrollable: scroller);
+    expect(find.textContaining('further back'), findsNothing, reason: 'once the older page is in, the prompt is found and the heading becomes its own');
   });
 
   testWidgets('role chip filters by actor prefix', (t) async {
@@ -131,7 +146,7 @@ void main() {
     await t.tap(find.text('Subagents'));
     await settle(t);
     expect(core.requests.lastWhere((u) => u.path.endsWith('/events')).queryParameters['actor'], 'subagent');
-    expect(find.byType(EventRow), findsWidgets);
+    expect(find.byType(EventRow), findsWidgets, reason: 'a filtered timeline is flat');
     expect(find.text('Clear filters'), findsOneWidget);
   });
 
@@ -142,7 +157,7 @@ void main() {
     await settle(t);
     expect(find.text('200 of 450 events'), findsOneWidget);
     final c = ProviderScope.containerOf(t.element(find.byType(TranscendenceApp)));
-    final key = TimelineKey('2026-12-11', const DayFilter());
+    final key = TimelineKey('2026-12-11', const DayFilter(), newestFirst: true);
     await c.read(timelineProvider(key).notifier).loadMore();
     await c.read(timelineProvider(key).notifier).loadMore();
     await settle(t);

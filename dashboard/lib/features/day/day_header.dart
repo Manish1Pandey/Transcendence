@@ -19,6 +19,7 @@ void refreshDay(WidgetRef ref, String day) {
   ref.invalidate(dayTreeProvider(day));
   ref.invalidate(dayRequestsProvider(day));
   ref.invalidate(requestDetailProvider);
+  ref.invalidate(networkProvider);
   ref.invalidate(ledgerProvider);
   ref.invalidate(toolsProvider);
   ref.invalidate(hookFiringsProvider);
