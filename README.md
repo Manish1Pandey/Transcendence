@@ -30,16 +30,18 @@ file or SQLite database under `~/.transcendence` and `<project>/.transcendence`.
 ## Measured
 
 On a 1,142-file Flutter codebase with 12 hand-written lookup tasks, the expected file was in the top 5 for 12 of 12
-(first for 10 of 12). `context` used a median of 89% fewer tokens than reading the top 5 matching files, and 81% fewer
+(first for 11 of 12). `context` used a median of 82% fewer tokens than reading the top 5 matching files, and 73% fewer
 than the first 200 lines of grep output. These baselines are simulated, not live agent runs, and 12 tasks on one
 repository is a small sample. Run your own with `transcendence bench <tasks.toml>` (format: `bench/replica.toml`).
 
 On this repository itself (Rust and Dart, 146 files, 12 tasks in `crates/core/tests/bench/self.toml`, expectations written
-before running) the result is weaker: the expected file was in the top 5 for 8 of 12 (first for 4), with a median
-98% token saving against reading the top 5 files and 82% against grep. The misses are queries whose best file has
-generic function names while the dashboard has many symbols named after the same idea (for example `waste`), so
-name-based ranking prefers the Dart ones. Plain grep put the expected file in its top 5 for all 12. Treat the first
-figure as a best case.
+before running) the expected file was in the top 5 for 11 of 12 (first for 8), and in the top 10 for all 12, with a median
+98% token saving against reading the top 5 files and 82% against grep. Before the ranking learned to read comments,
+file names and to spread results over files, this was 8 of 12 in the top 5 (first for 4). The ranking was changed after
+seeing that result, so these 12 tasks are no longer an independent test; the replica run (first benchmark) was
+re-run afterwards to check for harm: top 5 stayed 12 of 12, first rose from 10 to 11, but the token saving fell from
+89% to 82% (against reading 5 files) and from 81% to 73% (against grep). The remaining miss is "websocket live feed":
+the expected file ranks 7th, behind the Dart symbols that share the idea.
 
 ## Install
 

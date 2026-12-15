@@ -212,8 +212,20 @@ pub fn context(c: &Connection, task: &str, limit: usize, rk: &Ranking) -> Result
         let mut st = c.prepare("SELECT dst,COUNT(*) FROM edges WHERE dst IS NOT NULL AND trust!='?' GROUP BY dst")?;
         for r in st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))? { let (d, n) = r?; callers.insert(d, n); }
     }
-    let prepped: Vec<(HashSet<String>, HashSet<String>, HashSet<String>, String)> = all.iter().map(|s| {
-        (words(&s.name).into_iter().collect(), words(&s.sig).into_iter().collect(), words(&s.file).into_iter().collect(), s.name.to_lowercase())
+    let docs: HashMap<i64, HashSet<String>> = {
+        let mut st = c.prepare("SELECT id, doc FROM symbols WHERE doc IS NOT NULL AND doc != ''")?;
+        st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))?.flatten().map(|(i, d)| (i, words(&d).into_iter().collect())).collect()
+    };
+    let file_docs: HashMap<String, HashSet<String>> = {
+        let mut st = c.prepare("SELECT path, doc FROM files WHERE doc IS NOT NULL AND doc != ''")?;
+        st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?.flatten().map(|(p, d)| (p, words(&d).into_iter().collect())).collect()
+    };
+    // A word counts as present when it is there, or (for longer words) when a described word starts with it:
+    // "postgres" finds "postgresql".
+    let has = |set: &HashSet<String>, t: &str| set.contains(t) || (t.len() >= 5 && set.iter().any(|w| w.len() > t.len() && w.starts_with(t)));
+    let prepped: Vec<(HashSet<String>, HashSet<String>, HashSet<String>, String, String)> = all.iter().map(|s| {
+        let stem = std::path::Path::new(&s.file).file_stem().and_then(|x| x.to_str()).unwrap_or("").to_lowercase();
+        (words(&s.name).into_iter().collect(), words(&s.sig).into_iter().collect(), words(&s.file).into_iter().collect(), s.name.to_lowercase(), stem)
     }).collect();
     let n = all.len() as f64;
     let mut idf: HashMap<&str, f64> = HashMap::new();
@@ -223,7 +235,7 @@ pub fn context(c: &Connection, task: &str, limit: usize, rk: &Ranking) -> Result
     }
     let mut scored: Vec<(f64, usize)> = Vec::new();
     for (i, s) in all.iter().enumerate() {
-        let (nw, sw, fw, lname) = &prepped[i];
+        let (nw, sw, fw, lname, stem) = &prepped[i];
         let (mut sc, mut hit) = (0.0, 0usize);
         for t in &toks {
             let w = idf[t.as_str()];
@@ -231,6 +243,9 @@ pub fn context(c: &Connection, task: &str, limit: usize, rk: &Ranking) -> Result
             if nw.contains(t) { m += 5.0 * w; } else if lname.contains(t.as_str()) { m += 2.0 * w; }
             if sw.contains(t) { m += 1.0 * w; }
             if fw.contains(t) { m += 1.5 * w; }
+            if stem == t { m += 3.0 * w; }
+            if docs.get(&s.id).is_some_and(|d| has(d, t)) { m += 1.5 * w; }
+            if file_docs.get(&s.file).is_some_and(|d| has(d, t)) { m += 1.0 * w; }
             if m > 0.0 { hit += 1; sc += m; }
         }
         if sc == 0.0 { continue; }
@@ -241,6 +256,18 @@ pub fn context(c: &Connection, task: &str, limit: usize, rk: &Ranking) -> Result
         scored.push((sc, i));
     }
     scored.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap().then(all[a.1].file.cmp(&all[b.1].file)));
+    // Spread the answer over files: at most three symbols of one file first, the rest only if there is room.
+    {
+        let (mut first, mut rest): (Vec<(f64, usize)>, Vec<(f64, usize)>) = (vec![], vec![]);
+        let mut per: HashMap<&str, usize> = HashMap::new();
+        for x in scored.drain(..) {
+            let n = per.entry(all[x.1].file.as_str()).or_insert(0);
+            *n += 1;
+            if *n <= 3 { first.push(x); } else { rest.push(x); }
+        }
+        first.extend(rest);
+        scored = first;
+    }
     scored.truncate(limit);
     let mut items = Vec::new();
     for (sc, i) in &scored {

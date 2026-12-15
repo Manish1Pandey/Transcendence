@@ -31,6 +31,7 @@ struct RSym {
     end: i64,
     parent: Option<usize>,
     sig: String,
+    doc: String,
 }
 
 struct RCall {
@@ -49,6 +50,7 @@ struct Raw {
     syms: Vec<RSym>,
     calls: Vec<RCall>,
     imports: Vec<String>,
+    doc: String,
 }
 
 enum Outcome {
@@ -93,8 +95,8 @@ pub fn run(conn: &mut Connection, reg: &Registry, cfg: &IndexCfg, root: &Path) -
             if stored.get(rel).map(|h| h == &hash).unwrap_or(false) {
                 return Some(Outcome::Unchanged);
             }
-            let (syms, calls, imports) = extract(lang, cfg, &src)?;
-            Some(Outcome::Parsed(Raw { rel: rel.clone(), lang: lang.name.clone(), hash, lines: src.lines().count() as i64, syms, calls, imports }))
+            let (syms, calls, imports, doc) = extract(lang, cfg, &src)?;
+            Some(Outcome::Parsed(Raw { rel: rel.clone(), lang: lang.name.clone(), hash, lines: src.lines().count() as i64, syms, calls, imports, doc }))
         })
         .collect();
 
@@ -132,10 +134,10 @@ pub fn run(conn: &mut Connection, reg: &Registry, cfg: &IndexCfg, root: &Path) -
 fn write_raw(tx: &Transaction, raw: &Raw) -> Result<()> {
     let mut ids: Vec<i64> = Vec::with_capacity(raw.syms.len());
     {
-        let mut ins = tx.prepare_cached("INSERT INTO symbols(file,name,kind,start_line,end_line,parent,sig) VALUES(?1,?2,?3,?4,?5,?6,?7)")?;
+        let mut ins = tx.prepare_cached("INSERT INTO symbols(file,name,kind,start_line,end_line,parent,sig,doc) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)")?;
         for s in &raw.syms {
             let parent = s.parent.map(|p| ids[p]).unwrap_or(0);
-            ins.execute(params![raw.rel, s.name, s.kind, s.start, s.end, parent, s.sig])?;
+            ins.execute(params![raw.rel, s.name, s.kind, s.start, s.end, parent, s.sig, s.doc])?;
             ids.push(tx.last_insert_rowid());
         }
     }
@@ -151,7 +153,7 @@ fn write_raw(tx: &Transaction, raw: &Raw) -> Result<()> {
             ins.execute(params![raw.rel, t])?;
         }
     }
-    tx.execute("INSERT OR REPLACE INTO files(path,hash,lang,lines) VALUES(?1,?2,?3,?4)", params![raw.rel, raw.hash, raw.lang, raw.lines])?;
+    tx.execute("INSERT OR REPLACE INTO files(path,hash,lang,lines,doc) VALUES(?1,?2,?3,?4,?5)", params![raw.rel, raw.hash, raw.lang, raw.lines, raw.doc])?;
     Ok(())
 }
 
@@ -163,13 +165,47 @@ fn remove_file(tx: &Transaction, rel: &str) -> Result<()> {
     Ok(())
 }
 
-fn extract(lang: &Lang, cfg: &IndexCfg, src: &str) -> Option<(Vec<RSym>, Vec<RCall>, Vec<String>)> {
+fn extract(lang: &Lang, cfg: &IndexCfg, src: &str) -> Option<(Vec<RSym>, Vec<RCall>, Vec<String>, String)> {
     let mut parser = Parser::new();
     parser.set_language(&lang.grammar).ok()?;
     let tree = parser.parse(src, None)?;
     let (mut syms, mut calls, mut imports) = (Vec::new(), Vec::new(), Vec::new());
     walk(lang, cfg, src.as_bytes(), tree.root_node(), None, &mut syms, &mut calls, &mut imports);
-    Some((syms, calls, imports))
+    Some((syms, calls, imports, file_doc(tree.root_node(), src.as_bytes())))
+}
+
+/// A comment's words, without its comment markers.
+fn comment_words(t: &str) -> String {
+    t.lines().map(|l| l.trim().trim_start_matches(|c: char| matches!(c, '/' | '*' | '!' | '#' | '-' | ' ')).trim_end_matches("*/").trim()).filter(|l| !l.is_empty()).collect::<Vec<_>>().join(" ")
+}
+
+/// The comments directly above a definition (attributes and decorators in between are skipped).
+fn doc_above(n: Node, src: &[u8]) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    let mut cur = n.prev_sibling();
+    let mut row = n.start_position().row;
+    while let Some(p) = cur {
+        let k = p.kind();
+        if k.contains("comment") && p.end_position().row + 1 >= row {
+            parts.push(comment_words(text(p, src)));
+        } else if !(k.contains("attribute") || k.contains("decorator") || k.contains("annotation")) {
+            break;
+        }
+        row = p.start_position().row;
+        cur = p.prev_sibling();
+    }
+    parts.reverse();
+    parts.join(" ").chars().take(300).collect()
+}
+
+/// The comments at the top of a file (a module description).
+fn file_doc(root: Node, src: &[u8]) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    let mut c = root.walk();
+    for ch in root.children(&mut c) {
+        if ch.kind().contains("comment") { parts.push(comment_words(text(ch, src))); } else { break; }
+    }
+    parts.join(" ").chars().take(400).collect()
 }
 
 fn text<'a>(n: Node, src: &'a [u8]) -> &'a str {
@@ -258,7 +294,7 @@ fn walk(lang: &Lang, cfg: &IndexCfg, src: &[u8], n: Node, parent: Option<usize>,
                 }
             }
             let sig: String = text(n, src).lines().next().unwrap_or("").trim().chars().take(160).collect();
-            syms.push(RSym { name, kind: sk.clone(), start: n.start_position().row as i64 + 1, end: end as i64 + 1, parent, sig });
+            syms.push(RSym { name, kind: sk.clone(), start: n.start_position().row as i64 + 1, end: end as i64 + 1, parent, sig, doc: doc_above(n, src) });
             me = Some(syms.len() - 1);
         }
     } else if lang.calls.iter().any(|c| c == kind) {

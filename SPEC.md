@@ -119,3 +119,4 @@ M1–M8 built and tested (18 languages, plugin SDK api 1, packaging scripts, ben
 - Network log: table `network` (kind http, ws, hook; headers and bodies as sent, cut at 200,000 characters), `GET /api/day/{d}/network`, `GET /api/network/{id}`, dashboard screen "Network". Reads of the log itself are not recorded. Stored unmasked by the owner's decision.
 - PostgreSQL copy (`crates/core/src/pg.rs`): all event tables plus table `mirror` (every GET answer, keyed by path and query without the token); SQLite remains primary; nothing is deleted from PostgreSQL by retention.
 - Open: no size cap on the network log; thinking text is absent for most reasoning blocks because the agent stores none.
+- Index schema 3: symbols and files keep the comments above them; `context` also matches comment words (with prefix stemming), file-name stems, and shows at most three symbols of a file before others.

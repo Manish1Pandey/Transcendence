@@ -3,7 +3,7 @@ use rusqlite::Connection;
 use std::path::Path;
 
 /// Bump when the schema changes. The index is a rebuildable cache, so a mismatch recreates it.
-pub const SCHEMA: i64 = 2;
+pub const SCHEMA: i64 = 3;
 
 pub fn open(db: &Path) -> Result<Connection> {
     if let Some(p) = db.parent() {
@@ -16,9 +16,9 @@ pub fn open(db: &Path) -> Result<Connection> {
     }
     c.execute_batch(
         "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;
-         CREATE TABLE IF NOT EXISTS files(path TEXT PRIMARY KEY, hash TEXT, lang TEXT, lines INTEGER);
+         CREATE TABLE IF NOT EXISTS files(path TEXT PRIMARY KEY, hash TEXT, lang TEXT, lines INTEGER, doc TEXT);
          CREATE TABLE IF NOT EXISTS symbols(id INTEGER PRIMARY KEY, file TEXT, name TEXT, kind TEXT,
-             start_line INTEGER, end_line INTEGER, parent INTEGER, sig TEXT);
+             start_line INTEGER, end_line INTEGER, parent INTEGER, sig TEXT, doc TEXT);
          CREATE INDEX IF NOT EXISTS sym_name ON symbols(name);
          CREATE INDEX IF NOT EXISTS sym_file ON symbols(file);
          CREATE TABLE IF NOT EXISTS edges(src INTEGER, callee TEXT, line INTEGER, recv TEXT, dst INTEGER, trust TEXT);

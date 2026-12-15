@@ -1873,7 +1873,7 @@ fn web_dashboard_files_load_without_a_token_but_data_still_needs_one() {
     assert!(!cwd.join(".transcendence").exists(), "asking for the address must not create an index");
     let o = Command::new(env!("CARGO_BIN_EXE_transcendence")).env("HOME", &h).current_dir(&cwd).args(["--json", "about"]).output().unwrap();
     let v: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
-    assert_eq!((v["license"].as_str(), v["index_schema"].as_i64()), (Some("Apache-2.0"), Some(2)), "{v}");
+    assert_eq!((v["license"].as_str(), v["index_schema"].as_i64()), (Some("Apache-2.0"), Some(3)), "{v}");
     assert!(v["web_dashboard_included"].is_boolean() && !cwd.join(".transcendence").exists());
 }
 
@@ -2176,12 +2176,12 @@ fn postgres_holds_a_full_copy_of_the_log_and_the_api_answers() {
     let lite = rusqlite::Connection::open(h.join("ev.db")).unwrap();
     let want: i64 = lite.query_row("SELECT COUNT(*) FROM events", [], |r| r.get(0)).unwrap();
     let mut got = 0i64;
-    for _ in 0..50 { got = pg.query_one("SELECT COUNT(*) FROM events", &[]).unwrap().get(0); if got == want && want > 0 { break; } std::thread::sleep(std::time::Duration::from_millis(200)); }
+    for _ in 0..50 { got = pg.query_one("SELECT COUNT(*) FROM events", &[]).map(|r| r.get(0)).unwrap_or(-1); if got == want && want > 0 { break; } std::thread::sleep(std::time::Duration::from_millis(200)); }
     assert_eq!(got, want, "every event is in PostgreSQL");
     // A late change (the tool call finishing) reaches PostgreSQL too.
     cr(&h, &["hook", "--profile", "claude-code", "PostToolUse"], Some(r#"{"session_id":"p1","tool_name":"Bash","tool_use_id":"t1","tool_response":{"stdout":"done"}}"#));
     for _ in 0..50 {
-        let open: i64 = pg.query_one("SELECT COUNT(*) FROM events WHERE done=0", &[]).unwrap().get(0);
+        let open: i64 = pg.query_one("SELECT COUNT(*) FROM events WHERE done=0", &[]).map(|r| r.get(0)).unwrap_or(-1);
         let lopen: i64 = lite.query_row("SELECT COUNT(*) FROM events WHERE done=0", [], |r| r.get(0)).unwrap();
         if open == lopen { break; }
         std::thread::sleep(std::time::Duration::from_millis(200));
@@ -2192,7 +2192,7 @@ fn postgres_holds_a_full_copy_of_the_log_and_the_api_answers() {
     let text: String = pg.query_one("SELECT input FROM events WHERE kind='prompt'", &[]).unwrap().get(0);
     assert_eq!(text, "into postgres");
     let mut mirrored = 0i64;
-    for _ in 0..50 { mirrored = pg.query_one("SELECT COUNT(*) FROM mirror WHERE key LIKE '/api/day/%'", &[]).unwrap().get(0); if mirrored > 0 { break; } std::thread::sleep(std::time::Duration::from_millis(200)); }
+    for _ in 0..50 { mirrored = pg.query_one("SELECT COUNT(*) FROM mirror WHERE key LIKE '/api/day/%'", &[]).map(|r| r.get(0)).unwrap_or(-1); if mirrored > 0 { break; } std::thread::sleep(std::time::Duration::from_millis(200)); }
     assert_eq!(mirrored, 1, "the answer the server gave is kept");
     let kept: String = pg.query_one("SELECT json FROM mirror WHERE key LIKE '/api/day/%'", &[]).unwrap().get(0);
     assert_eq!(kept.trim(), answer.trim(), "kept byte for byte");
@@ -2200,4 +2200,26 @@ fn postgres_holds_a_full_copy_of_the_log_and_the_api_answers() {
     let _ = child.kill();
     drop(pg);
     admin.batch_execute(&format!("DROP DATABASE {db}")).unwrap();
+}
+
+#[test]
+fn context_uses_comments_file_names_and_spreads_over_files() {
+    let d = proj("rank1", &[
+        ("pg_sync.py", "# Copies the whole log into a local PostgreSQL database.\ndef worker():\n    pass\n\ndef upsert():\n    pass\n"),
+        ("noise.py", "def postgres_helper_unrelated_a():\n    pass\n"),
+        ("billing.py", "def widget_a():\n    pass\n\ndef widget_b():\n    pass\n\ndef widget_c():\n    pass\n\ndef widget_d():\n    pass\n\ndef widget_e():\n    pass\n"),
+        ("shop.py", "def widget_z():\n    pass\n"),
+        ("invoice.py", "# Builds the invoice totals.\n\n# Adds up the tax on every line.\ndef compute():\n    pass\n"),
+    ]);
+    run(&d, &["analyze"]);
+    // A word in a comment ("PostgreSQL") finds the code by its stem ("postgres"), even when no name has it.
+    let a = run(&d, &["context", "copy log into postgres"]);
+    assert!(a.lines().find(|l| l.starts_with("score=")).unwrap().contains("pg_sync.py"), "{a}");
+    // A file's name counts: "invoice" finds invoice.py though no symbol there says so.
+    let b = run(&d, &["context", "invoice"]);
+    assert!(b.lines().find(|l| l.starts_with("score=")).unwrap().contains("invoice.py"), "{b}");
+    // One file with many matches does not fill the answer: the other file shows up before its fourth symbol.
+    let c = run(&d, &["context", "widget"]);
+    let first4: Vec<&str> = c.lines().filter(|l| l.starts_with("score=")).take(4).collect();
+    assert!(first4.iter().any(|l| l.contains("shop.py")), "{c}");
 }
